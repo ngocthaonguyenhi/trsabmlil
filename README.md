@@ -1,5 +1,21 @@
 # Pluriaboard
 
+<p align="center">
+  <img src="https://img.shields.io/badge/Project-Pluriaboard-blueviolet" alt="Pluriaboard" />
+  <img src="https://img.shields.io/badge/License-MIT AND APACHE-lightgreen" alt="License" />
+  <img src="https://img.shields.io/badge/Status-Development-orange" alt="Development" />
+</p><p align="center">
+  <img src="https://img.shields.io/badge/Rust-Core-black?logo=rust" alt="Rust" />
+  <img src="https://img.shields.io/badge/Kotlin-Android-7F52FF?logo=kotlin" alt="Kotlin" />
+  <img src="https://img.shields.io/badge/Swift-iOS-F05138?logo=swift" alt="Swift" />
+  <img src="https://img.shields.io/badge/ArkTS-HarmonyOS-blue" alt="ArkTS" />
+</p><p align="center">
+  <img src="https://img.shields.io/github/last-commit/ngocthaonguyenhi/Pluriaboard" alt="Last Commit" />
+  <img src="https://img.shields.io/github/repo-size/ngocthaonguyenhi/Pluriaboard" alt="Repository Size" />
+  <img src="https://img.shields.io/github/issues/ngocthaonguyenhi/Pluriaboard" alt="Issues" />
+  <img src="https://img.shields.io/github/stars/ngocthaonguyenhi/Pluriaboard" alt="Stars" />
+</p>
+
 > **One Keyboard, Multiple Languages, Infinite Possibilities.**
 
 **Pluriaboard** is a privacy-first, modular, cross-platform virtual keyboard (Input Method Editor) engineered around a shared `#![forbid(unsafe_code)]` Rust core with coarse-grained native bindings for **Android (Kotlin)**, **iOS (Swift)**, and **HarmonyOS (ArkTS / N-API)**.
