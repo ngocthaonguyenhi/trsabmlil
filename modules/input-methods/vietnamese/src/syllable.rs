@@ -1,5 +1,6 @@
 //! Phonological Vietnamese syllable buffer with dynamic tone placement,
-//! `qu`/`gi` onset awareness, `ươ` compound expansion, double-key escape/undo,
+//! `qu`/`gi` onset awareness, `ươ` and `ưa` expansion, double-key escape/undo,
+//! phonotactic validation with automatic raw-English restoration,
 //! and lossless parsing from committed NFC/NFD host text for `RecomposeWord`.
 
 use pluriaboard_text_engine::normalize_nfc;
@@ -21,7 +22,7 @@ pub enum ToneStyle {
 /// Modifier selection mode for breve (`ă`) and horn (`ơ`, `ư`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum HornBreveMode {
-    /// Telex `w`: applies `ă`, `ơ`, `ư`, `ươ`, and optional standalone `w` → `ư`.
+    /// Telex `w`: applies `ă`, `ơ`, `ư`, `ươ`, `ưa`, and optional standalone `w` → `ư`.
     TelexW,
     /// VNI `7`: applies horn (`ơ`, `ư`, `ươ`) only.
     Vni7,
@@ -54,11 +55,39 @@ const VALID_ONSETS: &[&str] = &[
 
 const VALID_CODAS: &[&str] = &["", "c", "ch", "m", "n", "ng", "nh", "p", "t"];
 
+/// Two-vowel nuclei that may validly be followed by a Vietnamese consonant coda
+/// (includes plain ASCII typing precursors like `ie`, `ye`, `uo`, `ưo`, `ue`, `ua`).
+const CLOSED_ELIGIBLE_DIPHTHONGS: &[&str] = &[
+    "ie", "iê", "ye", "yê", "ua", "uă", "uâ", "uo", "uô", "ưo", "ươ", "oa", "oă", "oe", "ue", "uê",
+    "uơ", "uy",
+];
+
+/// Two-vowel nuclei ending in a semivowel off-glide; strictly open (no consonant coda allowed).
+const OPEN_ONLY_DIPHTHONGS: &[&str] = &[
+    "ai", "ao", "au", "ay", "ây", "eo", "eu", "êu", "ia", "iu", "oi", "ôi", "ơi", "ưa", "ui", "ưi",
+    "uu", "ưu", "ya",
+];
+
+/// Three-vowel nuclei that are strictly open (never take a consonant coda).
+const OPEN_ONLY_TRIPHTHONGS: &[&str] = &[
+    "ieu", "iêu", "yeu", "yêu", "uoi", "uôi", "ưoi", "ươi", "uou", "ưou", "ươu", "oai", "oay",
+    "oeo", "uay", "uây", "uya", "uyu",
+];
+
 /// Active syllable state machine shared by both Telex and VNI.
 #[derive(Debug, Clone, Default)]
 pub struct SyllableBuffer {
     cells: Vec<LetterCell>,
     tone: Tone,
+    /// Exact literal keystrokes typed so far, used to restore non-Vietnamese words
+    /// (e.g., `"server"`, `"window"`, `"book"`, `"case"`) without mangling.
+    raw_keys: String,
+    /// Latched once keystrokes diverge from valid Vietnamese phonotactics.
+    raw_mode: bool,
+    /// Tracks the immediately preceding keystroke if it acted as a modifier,
+    /// distinguishing consecutive double-key escapes (`tesst` -> `test`) from
+    /// non-consecutive letters (`uses` -> `uses`).
+    last_modifier_key: Option<char>,
     escaped_tone: Option<Tone>,
     escaped_circumflex: bool,
     escaped_horn_breve: bool,
@@ -73,18 +102,19 @@ impl SyllableBuffer {
     }
 
     pub fn is_empty(&self) -> bool {
-        self.cells.is_empty()
+        if self.raw_mode {
+            self.raw_keys.is_empty()
+        } else {
+            self.cells.is_empty()
+        }
+    }
+
+    pub const fn is_raw_mode(&self) -> bool {
+        self.raw_mode
     }
 
     pub fn clear(&mut self) {
-        self.cells.clear();
-        self.tone = Tone::None;
-        self.escaped_tone = None;
-        self.escaped_circumflex = false;
-        self.escaped_horn_breve = false;
-        self.escaped_d_stroke = false;
-        self.escaped_standalone_w = false;
-        self.standalone_w_origin = None;
+        *self = Self::default();
     }
 
     /// Reconstruct a live `SyllableBuffer` from an already-committed host word (NFC or NFD).
@@ -101,7 +131,6 @@ impl SyllableBuffer {
             let dec = decompose_char(ch)?;
             if dec.tone != Tone::None {
                 if buf.tone != Tone::None {
-                    // More than one tone mark means not a valid single Vietnamese syllable.
                     return None;
                 }
                 buf.tone = dec.tone;
@@ -111,6 +140,7 @@ impl SyllableBuffer {
                 is_upper: dec.is_upper,
             });
         }
+        buf.raw_keys = normalized;
 
         if buf.is_valid_vietnamese_structure() {
             Some(buf)
@@ -119,12 +149,21 @@ impl SyllableBuffer {
         }
     }
 
-    /// Append a raw ASCII letter (preserving capitalization) and auto-promote `ưo` + coda → `ươ`.
+    /// Append a raw ASCII letter (preserving capitalization), auto-promoting `ưo` + coda → `ươ`,
+    /// or latching `raw_mode` if the resulting sequence violates Vietnamese phonotactics.
     pub fn push_ascii(&mut self, ch: char) {
+        self.raw_keys.push(ch);
+        self.last_modifier_key = None;
+
+        if self.raw_mode {
+            return;
+        }
+
         let Some(dec) = decompose_char(ch) else {
+            self.raw_mode = true;
             return;
         };
-        // Typing any other letter ends the immediate double-`w` standalone undo window.
+
         if !ch.eq_ignore_ascii_case(&'w') {
             self.standalone_w_origin = None;
         }
@@ -133,11 +172,23 @@ impl SyllableBuffer {
             is_upper: dec.is_upper,
         });
         self.maybe_promote_uo_horn();
+
+        if !self.is_valid_vietnamese_structure() {
+            self.raw_mode = true;
+        }
     }
 
-    /// Remove the last letter cell. Clears tone if no vowels remain.
-    /// Returns `true` if the buffer is still non-empty.
+    /// Remove the last character/cell. Returns `true` if the buffer is still non-empty.
     pub fn pop_last(&mut self) -> bool {
+        if self.raw_mode {
+            self.raw_keys.pop();
+            if self.raw_keys.is_empty() {
+                self.clear();
+                return false;
+            }
+            return true;
+        }
+
         let popped_idx = self.cells.len().checked_sub(1);
         self.cells.pop();
         if self.standalone_w_origin == popped_idx {
@@ -146,17 +197,31 @@ impl SyllableBuffer {
         if self.vowel_nucleus_indices().is_empty() {
             self.tone = Tone::None;
         }
-        // Reset escape flags when editing back so the user can cleanly re-apply diacritics.
+        self.last_modifier_key = None;
         self.escaped_tone = None;
         self.escaped_circumflex = false;
         self.escaped_horn_breve = false;
         self.escaped_d_stroke = false;
         self.escaped_standalone_w = false;
-        !self.cells.is_empty()
+
+        if self.cells.is_empty() {
+            self.clear();
+            false
+        } else {
+            self.raw_keys = self.render_composed(ToneStyle::Modern);
+            true
+        }
     }
 
-    /// Render the syllable in NFC with the active tone placed per `style`.
+    /// Render the syllable in NFC (or exact raw ASCII keystrokes if latched into `raw_mode`).
     pub fn render(&self, style: ToneStyle) -> String {
+        if self.raw_mode {
+            return self.raw_keys.clone();
+        }
+        self.render_composed(style)
+    }
+
+    fn render_composed(&self, style: ToneStyle) -> String {
         let tone_idx = if self.tone == Tone::None {
             None
         } else {
@@ -175,44 +240,72 @@ impl SyllableBuffer {
         out
     }
 
+    fn record_modifier_escape(&mut self, raw_key: char) -> ModifierOutcome {
+        let consecutive = self
+            .last_modifier_key
+            .is_some_and(|prev| prev.eq_ignore_ascii_case(&raw_key));
+        self.last_modifier_key = None;
+
+        if raw_key.is_ascii_alphabetic() {
+            if !consecutive {
+                self.raw_keys.push(raw_key);
+            }
+            if let Some(dec) = decompose_char(raw_key) {
+                self.cells.push(LetterCell {
+                    kind: dec.kind,
+                    is_upper: dec.is_upper,
+                });
+            }
+            if !self.is_valid_vietnamese_structure() {
+                self.raw_mode = true;
+            }
+            ModifierOutcome::Applied
+        } else {
+            ModifierOutcome::EscapedCommitTrigger
+        }
+    }
+
     /// Apply or undo a tone mark (`s/f/r/x/j` in Telex, `1..=5` in VNI).
     pub fn apply_tone(&mut self, tone: Tone, raw_key: char) -> ModifierOutcome {
-        if !self.is_valid_vietnamese_structure() || self.vowel_nucleus_indices().is_empty() {
+        if self.raw_mode
+            || !self.is_valid_vietnamese_structure()
+            || self.vowel_nucleus_indices().is_empty()
+        {
             return ModifierOutcome::NotApplicable;
         }
         if self.escaped_tone == Some(tone) {
             return ModifierOutcome::NotApplicable;
         }
         if self.tone == tone {
-            // Double-key escape: strip tone and emit literal trigger.
             self.tone = Tone::None;
             self.escaped_tone = Some(tone);
-            if raw_key.is_ascii_alphabetic() {
-                self.push_ascii(raw_key);
-                return ModifierOutcome::Applied;
-            }
-            return ModifierOutcome::EscapedCommitTrigger;
+            return self.record_modifier_escape(raw_key);
         }
         self.tone = tone;
         self.escaped_tone = None;
         self.standalone_w_origin = None;
+        if raw_key.is_ascii_alphabetic() {
+            self.raw_keys.push(raw_key);
+        }
+        self.last_modifier_key = Some(raw_key);
         ModifierOutcome::Applied
     }
 
     /// Remove an active tone mark (`z` in Telex, `0` in VNI).
     pub fn clear_tone(&mut self) -> ModifierOutcome {
-        if self.tone == Tone::None {
+        if self.raw_mode || self.tone == Tone::None {
             ModifierOutcome::NotApplicable
         } else {
             self.tone = Tone::None;
             self.escaped_tone = None;
+            self.last_modifier_key = None;
             ModifierOutcome::Applied
         }
     }
 
     /// Apply or undo `d` → `đ` (`dd` / delayed `d` in Telex, `9` in VNI).
     pub fn apply_d_stroke(&mut self, raw_key: char) -> ModifierOutcome {
-        if self.escaped_d_stroke || !self.is_valid_vietnamese_structure() {
+        if self.raw_mode || self.escaped_d_stroke || !self.is_valid_vietnamese_structure() {
             return ModifierOutcome::NotApplicable;
         }
         let Some(first) = self.cells.first_mut() else {
@@ -225,25 +318,24 @@ impl SyllableBuffer {
         if *stroked {
             *stroked = false;
             self.escaped_d_stroke = true;
-            if raw_key.is_ascii_alphabetic() {
-                self.push_ascii(raw_key);
-                return ModifierOutcome::Applied;
-            }
-            return ModifierOutcome::EscapedCommitTrigger;
+            return self.record_modifier_escape(raw_key);
         }
         *stroked = true;
         self.standalone_w_origin = None;
+        if raw_key.is_ascii_alphabetic() {
+            self.raw_keys.push(raw_key);
+        }
+        self.last_modifier_key = Some(raw_key);
         ModifierOutcome::Applied
     }
 
     /// Apply or undo circumflex (`â`, `ê`, `ô`).
-    /// `target_base`: `Some(A | E | O)` for Telex (`aa`/`ee`/`oo`), `None` for VNI (`6`).
     pub fn apply_circumflex(
         &mut self,
         target_base: Option<BaseVowel>,
         raw_key: char,
     ) -> ModifierOutcome {
-        if self.escaped_circumflex || !self.is_valid_vietnamese_structure() {
+        if self.raw_mode || self.escaped_circumflex || !self.is_valid_vietnamese_structure() {
             return ModifierOutcome::NotApplicable;
         }
 
@@ -263,31 +355,44 @@ impl SyllableBuffer {
             return ModifierOutcome::NotApplicable;
         };
 
-        if let LetterKind::Vowel { shape, .. } = &mut self.cells[idx].kind {
-            if *shape == VowelShape::Circumflex {
-                *shape = VowelShape::Plain;
-                self.escaped_circumflex = true;
-                if raw_key.is_ascii_alphabetic() {
-                    self.push_ascii(raw_key);
-                    return ModifierOutcome::Applied;
-                }
-                return ModifierOutcome::EscapedCommitTrigger;
+        let is_already_circumflex = matches!(
+            self.cells[idx].kind,
+            LetterKind::Vowel {
+                shape: VowelShape::Circumflex,
+                ..
             }
-            *shape = VowelShape::Circumflex;
-            self.standalone_w_origin = None;
-            return ModifierOutcome::Applied;
+        );
+
+        if is_already_circumflex {
+            self.set_vowel_shape(idx, VowelShape::Plain);
+            self.escaped_circumflex = true;
+            return self.record_modifier_escape(raw_key);
         }
 
-        ModifierOutcome::NotApplicable
+        self.set_vowel_shape(idx, VowelShape::Circumflex);
+        if !self.is_valid_vietnamese_structure() {
+            self.set_vowel_shape(idx, VowelShape::Plain);
+            return ModifierOutcome::NotApplicable;
+        }
+        self.standalone_w_origin = None;
+        if raw_key.is_ascii_alphabetic() {
+            self.raw_keys.push(raw_key);
+        }
+        self.last_modifier_key = Some(raw_key);
+        ModifierOutcome::Applied
     }
 
-    /// Apply or undo breve (`ă`) / horn (`ơ`, `ư`, `ươ`) / Telex standalone `w` → `ư`.
+    /// Apply or undo breve (`ă`) / horn (`ơ`, `ư`, `ươ`, `ưa`) / Telex standalone `w` → `ư`.
     pub fn apply_horn_or_breve(
         &mut self,
         mode: HornBreveMode,
         raw_key: char,
         allow_standalone_w: bool,
     ) -> ModifierOutcome {
+        if self.raw_mode {
+            return ModifierOutcome::NotApplicable;
+        }
+
         // Immediate double-`w` escape for Telex standalone `w` (`w` -> `ư` -> `w`).
         if mode == HornBreveMode::TelexW {
             if let Some(origin_idx) = self.standalone_w_origin {
@@ -296,8 +401,17 @@ impl SyllableBuffer {
                     self.cells.pop();
                     self.standalone_w_origin = None;
                     self.escaped_standalone_w = true;
+                    self.last_modifier_key = None;
                     let literal = if was_upper { 'W' } else { 'w' };
-                    self.push_ascii(literal);
+                    if let Some(dec) = decompose_char(literal) {
+                        self.cells.push(LetterCell {
+                            kind: dec.kind,
+                            is_upper: dec.is_upper,
+                        });
+                    }
+                    if !self.is_valid_vietnamese_structure() {
+                        self.raw_mode = true;
+                    }
                     return ModifierOutcome::Applied;
                 }
             }
@@ -316,44 +430,20 @@ impl SyllableBuffer {
             }
         }
 
-        // 2. Single vowel modification (searching right-to-left so `oa` + `w` -> `oă`).
-        let target_idx = nucleus.iter().copied().rev().find(|&idx| {
-            matches!(
-                self.cells[idx].kind,
-                LetterKind::Vowel { base, .. }
-                    if match mode {
-                        HornBreveMode::TelexW => {
-                            matches!(base, BaseVowel::A | BaseVowel::O | BaseVowel::U)
-                        }
-                        HornBreveMode::Vni7 => matches!(base, BaseVowel::O | BaseVowel::U),
-                        HornBreveMode::Vni8 => matches!(base, BaseVowel::A),
-                    }
-            )
-        });
-
-        if let Some(idx) = target_idx {
-            if let LetterKind::Vowel { base, shape } = &mut self.cells[idx].kind {
-                let desired = match base {
-                    BaseVowel::A => VowelShape::Breve,
-                    BaseVowel::O | BaseVowel::U => VowelShape::Horn,
-                    _ => return ModifierOutcome::NotApplicable,
-                };
-                if *shape == desired {
-                    *shape = VowelShape::Plain;
-                    self.escaped_horn_breve = true;
-                    if raw_key.is_ascii_alphabetic() {
-                        self.push_ascii(raw_key);
-                        return ModifierOutcome::Applied;
-                    }
-                    return ModifierOutcome::EscapedCommitTrigger;
-                }
-                *shape = desired;
-                self.standalone_w_origin = None;
-                return ModifierOutcome::Applied;
+        // 2. Diphthong `ua` + Telex `w` -> `ưa` (`muaw` -> `mưa`, `cuawr` -> `cửa`, `giuawx` -> `giữa`),
+        //    whereas `quanw` has `qu-` onset stripped (`nucleus == [a]`) so it still produces `quăn`.
+        if mode == HornBreveMode::TelexW {
+            if let Some(outcome) = self.try_apply_ua_to_ua_horn(&nucleus, raw_key) {
+                return outcome;
             }
         }
 
-        // 3. Telex standalone `w` -> `ư` when no vowels exist yet (e.g., `w` -> `ư`, `tw` -> `tư`).
+        // 3. Single vowel modification (searching right-to-left so `oa` + `w` -> `oă`).
+        if let Some(outcome) = self.try_apply_single_horn_or_breve(&nucleus, mode, raw_key) {
+            return outcome;
+        }
+
+        // 4. Telex standalone `w` -> `ư` when no vowels exist yet (`w` -> `ư`, `tw` -> `tư`).
         if mode == HornBreveMode::TelexW
             && allow_standalone_w
             && !self.escaped_standalone_w
@@ -369,14 +459,19 @@ impl SyllableBuffer {
                 is_upper: raw_key.is_ascii_uppercase(),
             });
             self.standalone_w_origin = Some(idx);
+            self.raw_keys.push(raw_key);
+            self.last_modifier_key = Some(raw_key);
             return ModifierOutcome::Applied;
         }
 
         ModifierOutcome::NotApplicable
     }
 
-    /// True if `self` conforms to valid Vietnamese onset + single vowel cluster + valid coda.
+    /// True if `self` conforms to valid Vietnamese onset + phonotactically valid vowel nucleus + coda.
     pub fn is_valid_vietnamese_structure(&self) -> bool {
+        if self.raw_mode {
+            return false;
+        }
         if self.cells.is_empty() {
             return true;
         }
@@ -390,20 +485,59 @@ impl SyllableBuffer {
             return false;
         }
 
-        // Validate vowel cluster length (excluding `qu`/`gi` glide, max 3 vowels in Vietnamese).
-        let nucleus_len = self.vowel_nucleus_indices().len();
-        if nucleus_len > 3 {
+        let coda = self.ascii_slice(vowel_end, self.cells.len());
+        if !VALID_CODAS.contains(&coda.as_str()) {
             return false;
         }
 
-        // Validate coda consonants (no vowels allowed after coda starts).
-        let coda = self.ascii_slice(vowel_end, self.cells.len());
-        VALID_CODAS.contains(&coda.as_str())
+        let nucleus = self.vowel_nucleus_indices();
+        self.is_valid_nucleus_and_coda(&nucleus, &coda)
+    }
+
+    fn is_valid_nucleus_and_coda(&self, nucleus: &[usize], coda: &str) -> bool {
+        match nucleus.len() {
+            0 => coda.is_empty(),
+            1 => true,
+            2 => {
+                let pattern = self.nucleus_code(nucleus);
+                if pattern == "ue" {
+                    // Plain `ue` is only a typing precursor for `uê` (`thuế`, `huệ`, `uể`)
+                    // before any tone is applied; `u` + `s` + `e` is English `use`/`user`/`uses`.
+                    self.tone == Tone::None && coda.is_empty()
+                } else if CLOSED_ELIGIBLE_DIPHTHONGS.contains(&pattern.as_str()) {
+                    true
+                } else {
+                    coda.is_empty() && OPEN_ONLY_DIPHTHONGS.contains(&pattern.as_str())
+                }
+            }
+            3 => {
+                let pattern = self.nucleus_code(nucleus);
+                if pattern == "uye" || pattern == "uyê" {
+                    matches!(coda, "" | "n" | "t")
+                } else {
+                    coda.is_empty() && OPEN_ONLY_TRIPHTHONGS.contains(&pattern.as_str())
+                }
+            }
+            _ => false,
+        }
+    }
+
+    fn nucleus_code(&self, nucleus: &[usize]) -> String {
+        let mut s = String::with_capacity(6);
+        for &idx in nucleus {
+            if let LetterKind::Vowel { base, shape } = self.cells[idx].kind {
+                s.push(compose_letter(
+                    LetterKind::Vowel { base, shape },
+                    Tone::None,
+                    false,
+                ));
+            }
+        }
+        s
     }
 
     fn can_accept_standalone_w(&self) -> bool {
         let onset = self.ascii_slice(0, self.cells.len());
-        // `q` requires `u`, never standalone `ư`.
         onset != "q" && VALID_ONSETS.contains(&onset.as_str())
     }
 
@@ -438,16 +572,100 @@ impl SyllableBuffer {
             self.set_vowel_shape(u_idx, VowelShape::Plain);
             self.set_vowel_shape(o_idx, VowelShape::Plain);
             self.escaped_horn_breve = true;
-            if raw_key.is_ascii_alphabetic() {
-                self.push_ascii(raw_key);
-                return Some(ModifierOutcome::Applied);
-            }
-            return Some(ModifierOutcome::EscapedCommitTrigger);
+            return Some(self.record_modifier_escape(raw_key));
         }
 
         self.set_vowel_shape(u_idx, VowelShape::Horn);
         self.set_vowel_shape(o_idx, VowelShape::Horn);
         self.standalone_w_origin = None;
+        if raw_key.is_ascii_alphabetic() {
+            self.raw_keys.push(raw_key);
+        }
+        self.last_modifier_key = Some(raw_key);
+        Some(ModifierOutcome::Applied)
+    }
+
+    fn try_apply_ua_to_ua_horn(
+        &mut self,
+        nucleus: &[usize],
+        raw_key: char,
+    ) -> Option<ModifierOutcome> {
+        if nucleus.len() != 2 || self.has_coda() {
+            return None;
+        }
+        let (u_idx, a_idx) = (nucleus[0], nucleus[1]);
+        let (
+            LetterKind::Vowel {
+                base: BaseVowel::U,
+                shape: u_shape,
+            },
+            LetterKind::Vowel {
+                base: BaseVowel::A,
+                shape: VowelShape::Plain,
+            },
+        ) = (self.cells[u_idx].kind, self.cells[a_idx].kind)
+        else {
+            return None;
+        };
+
+        if u_shape == VowelShape::Horn {
+            self.set_vowel_shape(u_idx, VowelShape::Plain);
+            self.escaped_horn_breve = true;
+            return Some(self.record_modifier_escape(raw_key));
+        }
+
+        self.set_vowel_shape(u_idx, VowelShape::Horn);
+        self.standalone_w_origin = None;
+        self.raw_keys.push(raw_key);
+        self.last_modifier_key = Some(raw_key);
+        Some(ModifierOutcome::Applied)
+    }
+
+    fn try_apply_single_horn_or_breve(
+        &mut self,
+        nucleus: &[usize],
+        mode: HornBreveMode,
+        raw_key: char,
+    ) -> Option<ModifierOutcome> {
+        let target_idx = nucleus.iter().copied().rev().find(|&idx| {
+            matches!(
+                self.cells[idx].kind,
+                LetterKind::Vowel { base, .. }
+                    if match mode {
+                        HornBreveMode::TelexW => {
+                            matches!(base, BaseVowel::A | BaseVowel::O | BaseVowel::U)
+                        }
+                        HornBreveMode::Vni7 => matches!(base, BaseVowel::O | BaseVowel::U),
+                        HornBreveMode::Vni8 => matches!(base, BaseVowel::A),
+                    }
+            )
+        })?;
+
+        let LetterKind::Vowel { base, shape } = self.cells[target_idx].kind else {
+            return None;
+        };
+        let desired = match base {
+            BaseVowel::A => VowelShape::Breve,
+            BaseVowel::O | BaseVowel::U => VowelShape::Horn,
+            _ => return None,
+        };
+
+        if shape == desired {
+            self.set_vowel_shape(target_idx, VowelShape::Plain);
+            self.escaped_horn_breve = true;
+            return Some(self.record_modifier_escape(raw_key));
+        }
+
+        self.set_vowel_shape(target_idx, desired);
+        if !self.is_valid_vietnamese_structure() {
+            self.set_vowel_shape(target_idx, shape);
+            return None;
+        }
+        self.standalone_w_origin = None;
+        if raw_key.is_ascii_alphabetic() {
+            self.raw_keys.push(raw_key);
+        }
+        self.last_modifier_key = Some(raw_key);
         Some(ModifierOutcome::Applied)
     }
 
@@ -476,7 +694,7 @@ impl SyllableBuffer {
         None
     }
 
-    /// Auto-promote `ưo` -> `ươ` when followed by a coda or glide (so `t r u w o n g` -> `trương`).
+    /// Auto-promote `ưo` -> `ươ` when followed by a coda or glide (`t r u w o n g` -> `trương`).
     fn maybe_promote_uo_horn(&mut self) {
         if !self.is_valid_vietnamese_structure() {
             return;
@@ -519,7 +737,6 @@ impl SyllableBuffer {
         }
         let vowel_end = idx;
 
-        // Disjoint vowel after coda (e.g., "camera", "buffer") is invalid Vietnamese syllable structure.
         while idx < len {
             if matches!(self.cells[idx].kind, LetterKind::Vowel { .. }) {
                 return None;
@@ -549,7 +766,6 @@ impl SyllableBuffer {
 
         let mut start = onset_end;
 
-        // `qu` + vowel -> `u` belongs to onset (`quá`, `quốc`, `quý`).
         if onset_end == 1
             && ascii_base(self.cells[0].kind) == 'q'
             && vowel_end - onset_end >= 2
@@ -564,7 +780,6 @@ impl SyllableBuffer {
             start = 2;
         }
 
-        // `gi` + vowel -> `i` belongs to onset (`giá`, `giàu`, `giường`), whereas `gì`/`gìn` keeps `i`.
         if onset_end == 1
             && ascii_base(self.cells[0].kind) == 'g'
             && vowel_end - onset_end >= 2
@@ -628,7 +843,6 @@ impl SyllableBuffer {
         // Rule 3: Two plain vowels.
         let (i0, i1) = (nucleus[0], nucleus[1]);
         if self.has_coda() {
-            // Closed syllable always places tone on second vowel (`hoàn`, `toán`, `suýt`).
             return Some(i1);
         }
 

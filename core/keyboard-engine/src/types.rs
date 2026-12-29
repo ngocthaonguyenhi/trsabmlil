@@ -209,6 +209,7 @@ pub struct UiStateSnapshot {
     pub shift_state: ShiftState,
     pub active_ime_id: String,
     pub active_language_tag: String,
+    pub active_ime_display_name: String,
     pub enter_action: EditorAction,
     pub is_composing: bool,
     pub privacy_mode: PrivacyMode,

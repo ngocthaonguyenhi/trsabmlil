@@ -1695,6 +1695,7 @@ public struct FfiUiStateSnapshot {
     public var shiftState: FfiShiftState
     public var activeImeId: String
     public var activeLanguageTag: String
+    public var activeImeDisplayName: String
     public var enterAction: FfiEditorAction
     public var isComposing: Bool
     public var privacyMode: FfiPrivacyMode
@@ -1705,7 +1706,7 @@ public struct FfiUiStateSnapshot {
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
-    public init(activeLayer: FfiKeyboardLayer, shiftState: FfiShiftState, activeImeId: String, activeLanguageTag: String, enterAction: FfiEditorAction, isComposing: Bool, privacyMode: FfiPrivacyMode, 
+    public init(activeLayer: FfiKeyboardLayer, shiftState: FfiShiftState, activeImeId: String, activeLanguageTag: String, activeImeDisplayName: String, enterAction: FfiEditorAction, isComposing: Bool, privacyMode: FfiPrivacyMode, 
         /**
          * Monotonic counter bumped only when `active_layout()` changes.
          */layoutRevision: UInt64) {
@@ -1713,6 +1714,7 @@ public struct FfiUiStateSnapshot {
         self.shiftState = shiftState
         self.activeImeId = activeImeId
         self.activeLanguageTag = activeLanguageTag
+        self.activeImeDisplayName = activeImeDisplayName
         self.enterAction = enterAction
         self.isComposing = isComposing
         self.privacyMode = privacyMode
@@ -1736,6 +1738,9 @@ extension FfiUiStateSnapshot: Equatable, Hashable {
         if lhs.activeLanguageTag != rhs.activeLanguageTag {
             return false
         }
+        if lhs.activeImeDisplayName != rhs.activeImeDisplayName {
+            return false
+        }
         if lhs.enterAction != rhs.enterAction {
             return false
         }
@@ -1756,6 +1761,7 @@ extension FfiUiStateSnapshot: Equatable, Hashable {
         hasher.combine(shiftState)
         hasher.combine(activeImeId)
         hasher.combine(activeLanguageTag)
+        hasher.combine(activeImeDisplayName)
         hasher.combine(enterAction)
         hasher.combine(isComposing)
         hasher.combine(privacyMode)
@@ -1775,6 +1781,7 @@ public struct FfiConverterTypeFfiUiStateSnapshot: FfiConverterRustBuffer {
                 shiftState: FfiConverterTypeFfiShiftState.read(from: &buf), 
                 activeImeId: FfiConverterString.read(from: &buf), 
                 activeLanguageTag: FfiConverterString.read(from: &buf), 
+                activeImeDisplayName: FfiConverterString.read(from: &buf), 
                 enterAction: FfiConverterTypeFfiEditorAction.read(from: &buf), 
                 isComposing: FfiConverterBool.read(from: &buf), 
                 privacyMode: FfiConverterTypeFfiPrivacyMode.read(from: &buf), 
@@ -1787,6 +1794,7 @@ public struct FfiConverterTypeFfiUiStateSnapshot: FfiConverterRustBuffer {
         FfiConverterTypeFfiShiftState.write(value.shiftState, into: &buf)
         FfiConverterString.write(value.activeImeId, into: &buf)
         FfiConverterString.write(value.activeLanguageTag, into: &buf)
+        FfiConverterString.write(value.activeImeDisplayName, into: &buf)
         FfiConverterTypeFfiEditorAction.write(value.enterAction, into: &buf)
         FfiConverterBool.write(value.isComposing, into: &buf)
         FfiConverterTypeFfiPrivacyMode.write(value.privacyMode, into: &buf)

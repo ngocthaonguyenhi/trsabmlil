@@ -154,7 +154,17 @@ class PluriaboardKeyboardView(
                 }
             }
 
-            if (spec.longPressAlts.isNotEmpty()) {
+            if (spec.behaviorKind is FfiKeyBehaviorKind.NextInputMethod) {
+                setOnLongClickListener {
+                    onEvent(
+                        FfiSessionEvent.KeyPress(
+                            action = FfiKeyAction.NextInputMethod,
+                            isRepeat = false,
+                        ),
+                    )
+                    true
+                }
+            } else if (spec.longPressAlts.isNotEmpty()) {
                 setOnLongClickListener { anchor ->
                     val popup = PopupMenu(context, anchor)
                     for (alt in spec.longPressAlts) {
@@ -188,7 +198,7 @@ class PluriaboardKeyboardView(
                     FfiEditorAction.NEXT -> "Next"
                     FfiEditorAction.PREVIOUS -> "Prev"
                 }
-                FfiKeyBehaviorKind.Space -> state.activeLanguageTag
+                FfiKeyBehaviorKind.Space -> state.activeImeDisplayName
                 else -> if (shifted && spec.shiftedLabel != null) spec.shiftedLabel!! else spec.label
             }
         }

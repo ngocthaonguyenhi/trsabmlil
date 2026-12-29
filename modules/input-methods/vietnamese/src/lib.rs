@@ -219,7 +219,9 @@ impl VietnameseInputMethod {
         }
 
         let mut candidate = SyllableBuffer::from_committed_word(word)?;
-        if self.apply_char_to(&mut candidate, ch) != ModifierOutcome::Applied {
+        if self.apply_char_to(&mut candidate, ch) != ModifierOutcome::Applied
+            || !candidate.is_valid_vietnamese_structure()
+        {
             return None;
         }
 
@@ -458,6 +460,15 @@ mod tests {
             ("ngoanwf", "ngoằn"),
             ("ngoaif", "ngoài"),
             ("muas", "múa"),
+            ("muaw", "mưa"),
+            ("cuawr", "cửa"),
+            ("suawx", "sữa"),
+            ("giuawx", "giữa"),
+            ("quanw", "quăn"),
+            ("hoanw", "hoăn"),
+            ("thuees", "thuế"),
+            ("hueej", "huệ"),
+            ("ueer", "uể"),
             ("tw", "tư"),
             ("w", "ư"),
             ("W", "Ư"),
@@ -560,34 +571,43 @@ mod tests {
     #[test]
     fn telex_double_key_escape_and_non_vietnamese_english_words() {
         let cfg = VietnameseConfig::default();
-        assert_eq!(
-            type_word(VietnameseInputMethod::telex(cfg), "tesst", HostCapabilities::android()),
-            "test"
-        );
-        assert_eq!(
-            type_word(VietnameseInputMethod::telex(cfg), "boook", HostCapabilities::android()),
-            "book"
-        );
-        assert_eq!(
-            type_word(VietnameseInputMethod::telex(cfg), "ddd", HostCapabilities::android()),
-            "dd"
-        );
-        assert_eq!(
-            type_word(VietnameseInputMethod::telex(cfg), "ww", HostCapabilities::android()),
-            "w"
-        );
-        assert_eq!(
-            type_word(VietnameseInputMethod::telex(cfg), "tiengesz", HostCapabilities::android()),
-            "tiêng"
-        );
-        assert_eq!(
-            type_word(VietnameseInputMethod::telex(cfg), "camera", HostCapabilities::android()),
-            "camera"
-        );
-        assert_eq!(
-            type_word(VietnameseInputMethod::telex(cfg), "forest", HostCapabilities::android()),
-            "forest"
-        );
+        for (raw, expected) in [
+            ("tesst", "test"),
+            ("boook", "book"),
+            ("book", "book"),
+            ("ddd", "dd"),
+            ("ww", "w"),
+            ("www", "ww"),
+            ("wwww", "www"),
+            ("tiengesz", "tiêng"),
+            ("camera", "camera"),
+            ("forest", "forest"),
+            ("server", "server"),
+            ("service", "service"),
+            ("person", "person"),
+            ("user", "user"),
+            ("uses", "uses"),
+            ("case", "case"),
+            ("base", "base"),
+            ("care", "care"),
+            ("teams", "teams"),
+            ("beans", "beans"),
+            ("coins", "coins"),
+            ("window", "window"),
+            ("world", "world"),
+            ("xoong", "xông"),
+            ("xooong", "xoong"),
+        ] {
+            assert_eq!(
+                type_word(
+                    VietnameseInputMethod::telex(cfg),
+                    raw,
+                    HostCapabilities::android()
+                ),
+                expected,
+                "English/escape Telex test failed for '{raw}'"
+            );
+        }
     }
 
     #[test]

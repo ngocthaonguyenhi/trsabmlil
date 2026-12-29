@@ -8,6 +8,7 @@ import android.view.HapticFeedbackConstants
 import android.view.KeyEvent
 import android.view.View
 import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.ExtractedTextRequest
 import android.view.inputmethod.InputConnection
 import uniffi.pluriaboard_ffi.FfiAutoCapMode
 import uniffi.pluriaboard_ffi.FfiEditorAction
@@ -37,7 +38,9 @@ class PluriaboardInputMethodService : InputMethodService() {
     private var keyboardView: PluriaboardKeyboardView? = null
     private var cachedLayoutRevision: ULong = 0uL
     private var isApplyingEngineOps: Boolean = false
-    private var currentCursorUtf16: Int = 0
+    private var expectedSelStart: Int = 0
+    private var expectedSelEnd: Int = 0
+    private var composingUtf16Len: Int = 0
 
     override fun onCreate() {
         super.onCreate()
@@ -71,7 +74,11 @@ class PluriaboardInputMethodService : InputMethodService() {
         } else {
             readSurroundingSnapshot(currentInputConnection)
         }
-        currentCursorUtf16 = info?.initialSelStart?.coerceAtLeast(0) ?: 0
+        val initStart = info?.initialSelStart?.coerceAtLeast(0) ?: 0
+        val initEnd = info?.initialSelEnd?.coerceAtLeast(initStart) ?: initStart
+        expectedSelStart = initStart
+        expectedSelEnd = initEnd
+        composingUtf16Len = 0
         dispatchAndApply(FfiSessionEvent.FocusIn(context = context, surrounding = surrounding))
     }
 
@@ -96,20 +103,30 @@ class PluriaboardInputMethodService : InputMethodService() {
             candidatesStart,
             candidatesEnd,
         )
-        currentCursorUtf16 = newSelStart.coerceAtLeast(0)
         if (isApplyingEngineOps) {
+            expectedSelStart = newSelStart.coerceAtLeast(0)
+            expectedSelEnd = newSelEnd.coerceAtLeast(0)
             return
         }
-        // Only resync on external cursor jumps (e.g., user tapped elsewhere in the field).
-        if (candidatesStart == -1 && candidatesEnd == -1) {
-            val context = mapEditorInfo(currentInputEditorInfo)
-            val snapshot = if (context.privacy == FfiPrivacyMode.PASSWORD) {
-                FfiSurroundingSnapshot(beforeCursor = "", selected = "", afterCursor = "")
-            } else {
-                readSurroundingSnapshot(currentInputConnection)
-            }
-            dispatchAndApply(FfiSessionEvent.SurroundingChanged(surrounding = snapshot))
+        // Ignore asynchronous Binder echoes matching the cursor position produced by our own batch edit.
+        if (newSelStart == expectedSelStart && newSelEnd == expectedSelEnd) {
+            return
         }
+        expectedSelStart = newSelStart.coerceAtLeast(0)
+        expectedSelEnd = newSelEnd.coerceAtLeast(0)
+        composingUtf16Len = 0
+
+        val ic = currentInputConnection
+        if (candidatesStart != -1 || candidatesEnd != -1) {
+            ic?.finishComposingText()
+        }
+        val context = mapEditorInfo(currentInputEditorInfo)
+        val snapshot = if (context.privacy == FfiPrivacyMode.PASSWORD) {
+            FfiSurroundingSnapshot(beforeCursor = "", selected = "", afterCursor = "")
+        } else {
+            readSurroundingSnapshot(ic)
+        }
+        dispatchAndApply(FfiSessionEvent.SurroundingChanged(surrounding = snapshot))
     }
 
     private fun dispatchAndApply(event: FfiSessionEvent) {
@@ -152,30 +169,57 @@ class PluriaboardInputMethodService : InputMethodService() {
     }
 
     private fun applyTextOp(ic: InputConnection, op: FfiTextOp) {
+        val activeSelectionLen = (expectedSelEnd - expectedSelStart).coerceAtLeast(0)
         when (op) {
             is FfiTextOp.CommitText -> {
-                ic.commitText(op.text, 1)
-                currentCursorUtf16 = (currentCursorUtf16 + op.text.length).coerceAtLeast(0)
+                val newCursorPos = if (op.relativeCursorGraphemes <= 0) 1 else 1 + op.relativeCursorGraphemes
+                ic.commitText(op.text, newCursorPos)
+                val replacedLen = if (composingUtf16Len > 0) composingUtf16Len else activeSelectionLen
+                expectedSelStart = (expectedSelStart - composingUtf16Len + op.text.length).coerceAtLeast(0)
+                if (composingUtf16Len == 0 && replacedLen > 0) {
+                    expectedSelStart = (expectedSelEnd - replacedLen + op.text.length).coerceAtLeast(0)
+                }
+                expectedSelEnd = expectedSelStart
+                composingUtf16Len = 0
             }
             is FfiTextOp.SetComposingText -> {
                 ic.setComposingText(op.text, 1)
+                val baseStart = (expectedSelStart - composingUtf16Len).coerceAtLeast(0)
+                composingUtf16Len = op.text.length
+                val cursorInSpan = op.cursorUtf16.toInt().coerceIn(0, composingUtf16Len)
+                expectedSelStart = baseStart + cursorInSpan
+                expectedSelEnd = expectedSelStart
             }
             FfiTextOp.FinishComposing -> {
                 ic.finishComposingText()
+                composingUtf16Len = 0
             }
             is FfiTextOp.DeleteSurrounding -> {
                 val before = op.beforeUtf16.toInt()
                 val after = op.afterUtf16.toInt()
                 ic.deleteSurroundingText(before, after)
-                currentCursorUtf16 = (currentCursorUtf16 - before).coerceAtLeast(0)
+                expectedSelStart = (expectedSelStart - before).coerceAtLeast(0)
+                expectedSelEnd = expectedSelStart
+                composingUtf16Len = 0
             }
             FfiTextOp.SendDeleteKey -> {
                 sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL)
+                expectedSelStart = if (activeSelectionLen > 0) {
+                    expectedSelStart
+                } else {
+                    (expectedSelStart - 1).coerceAtLeast(0)
+                }
+                expectedSelEnd = expectedSelStart
+                composingUtf16Len = 0
             }
             is FfiTextOp.MoveCursorGraphemes -> {
-                val target = (currentCursorUtf16 + op.deltaUtf16).coerceAtLeast(0)
+                val authoritative = ic.getExtractedText(ExtractedTextRequest(), 0)?.selectionEnd
+                    ?.takeIf { it >= 0 } ?: expectedSelStart
+                val target = (authoritative + op.deltaUtf16).coerceAtLeast(0)
                 ic.setSelection(target, target)
-                currentCursorUtf16 = target
+                expectedSelStart = target
+                expectedSelEnd = target
+                composingUtf16Len = 0
             }
             is FfiTextOp.PerformEditorAction -> {
                 val imeAction = when (op.action) {

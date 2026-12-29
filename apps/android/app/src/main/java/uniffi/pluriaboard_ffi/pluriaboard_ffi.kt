@@ -2145,6 +2145,7 @@ data class FfiUiStateSnapshot (
     var `shiftState`: FfiShiftState, 
     var `activeImeId`: kotlin.String, 
     var `activeLanguageTag`: kotlin.String, 
+    var `activeImeDisplayName`: kotlin.String, 
     var `enterAction`: FfiEditorAction, 
     var `isComposing`: kotlin.Boolean, 
     var `privacyMode`: FfiPrivacyMode, 
@@ -2167,6 +2168,7 @@ public object FfiConverterTypeFfiUiStateSnapshot: FfiConverterRustBuffer<FfiUiSt
             FfiConverterTypeFfiShiftState.read(buf),
             FfiConverterString.read(buf),
             FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
             FfiConverterTypeFfiEditorAction.read(buf),
             FfiConverterBoolean.read(buf),
             FfiConverterTypeFfiPrivacyMode.read(buf),
@@ -2179,6 +2181,7 @@ public object FfiConverterTypeFfiUiStateSnapshot: FfiConverterRustBuffer<FfiUiSt
             FfiConverterTypeFfiShiftState.allocationSize(value.`shiftState`) +
             FfiConverterString.allocationSize(value.`activeImeId`) +
             FfiConverterString.allocationSize(value.`activeLanguageTag`) +
+            FfiConverterString.allocationSize(value.`activeImeDisplayName`) +
             FfiConverterTypeFfiEditorAction.allocationSize(value.`enterAction`) +
             FfiConverterBoolean.allocationSize(value.`isComposing`) +
             FfiConverterTypeFfiPrivacyMode.allocationSize(value.`privacyMode`) +
@@ -2190,6 +2193,7 @@ public object FfiConverterTypeFfiUiStateSnapshot: FfiConverterRustBuffer<FfiUiSt
             FfiConverterTypeFfiShiftState.write(value.`shiftState`, buf)
             FfiConverterString.write(value.`activeImeId`, buf)
             FfiConverterString.write(value.`activeLanguageTag`, buf)
+            FfiConverterString.write(value.`activeImeDisplayName`, buf)
             FfiConverterTypeFfiEditorAction.write(value.`enterAction`, buf)
             FfiConverterBoolean.write(value.`isComposing`, buf)
             FfiConverterTypeFfiPrivacyMode.write(value.`privacyMode`, buf)

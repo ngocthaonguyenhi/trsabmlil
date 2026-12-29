@@ -78,7 +78,22 @@ struct KeyboardSurfaceView: View {
         let label = resolvedLabel(for: spec)
         let bg = backgroundColor(for: spec.role)
 
-        if spec.longPressAlts.isEmpty {
+        if case .nextInputMethod = spec.behaviorKind, needsInputModeSwitchKey {
+            Button(action: { handleTap(spec) }) {
+                Text(label)
+                    .font(.system(size: 16, weight: .regular))
+                    .foregroundColor(.white)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background(bg)
+                    .cornerRadius(6)
+            }
+            .buttonStyle(.plain)
+            .contextMenu {
+                Button("Next System Keyboard") {
+                    onEvent(.keyPress(action: .nextInputMethod, isRepeat: false))
+                }
+            }
+        } else if spec.longPressAlts.isEmpty {
             Button(action: { handleTap(spec) }) {
                 Text(label)
                     .font(.system(size: 16, weight: .regular))
@@ -120,10 +135,6 @@ struct KeyboardSurfaceView: View {
             }
             return
         }
-        if case .nextInputMethod = spec.behaviorKind, !needsInputModeSwitchKey {
-            onEvent(.keyPress(action: .nextInputMethod, isRepeat: false))
-            return
-        }
         onEvent(.keyPress(action: .layoutKey(id: spec.id), isRepeat: false))
     }
 
@@ -147,7 +158,7 @@ struct KeyboardSurfaceView: View {
             case .previous: return "Prev"
             }
         case .space:
-            return state.activeLanguageTag
+            return state.activeImeDisplayName
         default:
             if state.shiftState != .off, let shifted = spec.shiftedLabel {
                 return shifted

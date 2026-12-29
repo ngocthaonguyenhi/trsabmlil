@@ -12,6 +12,7 @@ public final class KeyboardViewController: UIInputViewController {
     private let surfaceModel = KeyboardSurfaceModel()
     private var cachedLayoutRevision: UInt64 = 0
     private var isApplyingEngineOps = false
+    private var lastExpectedBeforeInput: String? = nil
     private let hapticGenerator = UIImpactFeedbackGenerator(style: .light)
 
     public override func viewDidLoad() {
@@ -61,6 +62,14 @@ public final class KeyboardViewController: UIInputViewController {
         if isApplyingEngineOps {
             return
         }
+        let currentBefore = textDocumentProxy.documentContextBeforeInput ?? ""
+        let currentSelected = textDocumentProxy.selectedText ?? ""
+        if let expected = lastExpectedBeforeInput,
+           currentBefore == expected,
+           currentSelected.isEmpty {
+            return
+        }
+        lastExpectedBeforeInput = nil
         let context = buildInputContext()
         let surrounding = context.privacy == .password
             ? FfiSurroundingSnapshot(beforeCursor: "", selected: "", afterCursor: "")
@@ -88,6 +97,7 @@ public final class KeyboardViewController: UIInputViewController {
             for op in effect.textOps {
                 applyTextOp(op)
             }
+            lastExpectedBeforeInput = textDocumentProxy.documentContextBeforeInput ?? ""
         }
 
         if effect.uiState.layoutRevision != cachedLayoutRevision {
@@ -109,7 +119,9 @@ public final class KeyboardViewController: UIInputViewController {
             case .dismissKeyboard:
                 dismissKeyboard()
             case .requestNextInputMethod:
-                advanceToNextInputMode()
+                if needsInputModeSwitchKey {
+                    advanceToNextInputMode()
+                }
             }
         }
     }

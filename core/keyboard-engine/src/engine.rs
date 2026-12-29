@@ -49,6 +49,7 @@ pub struct PluriaboardEngine {
     context: InputContext,
     active_layer: KeyboardLayer,
     shift_state: ShiftState,
+    shift_is_auto: bool,
     layout_revision: u64,
     candidates_visible: bool,
 }
@@ -94,6 +95,7 @@ impl PluriaboardEngine {
             context: InputContext::default(),
             active_layer: KeyboardLayer::Alphabetic,
             shift_state: ShiftState::Off,
+            shift_is_auto: false,
             layout_revision: 1,
             candidates_visible: false,
         }
@@ -177,14 +179,23 @@ impl PluriaboardEngine {
     }
 
     fn refresh_auto_cap(&mut self) {
-        if self.shift_state == ShiftState::Off && self.should_auto_capitalize() {
+        if self.shift_state == ShiftState::CapsLock {
+            return;
+        }
+        let should_cap = self.should_auto_capitalize();
+        if self.shift_state == ShiftState::Off && should_cap {
             self.shift_state = ShiftState::OneShot;
+            self.shift_is_auto = true;
+        } else if self.shift_state == ShiftState::OneShot && self.shift_is_auto && !should_cap {
+            self.shift_state = ShiftState::Off;
+            self.shift_is_auto = false;
         }
     }
 
     fn consume_oneshot_shift(&mut self) {
         if self.shift_state == ShiftState::OneShot {
             self.shift_state = ShiftState::Off;
+            self.shift_is_auto = false;
         }
     }
 
@@ -436,6 +447,24 @@ impl PluriaboardEngine {
         }
     }
 
+    fn modifier_effect(
+        &self,
+        text_ops: Vec<TextOp>,
+        candidates: Option<Vec<Candidate>>,
+        sound: SoundKind,
+        host_actions: Vec<HostAction>,
+    ) -> EngineEffect {
+        self.build_effect(
+            text_ops,
+            candidates,
+            FeedbackHint {
+                haptic: HapticKind::Modifier,
+                sound,
+            },
+            host_actions,
+        )
+    }
+
     fn handle_key_press(&mut self, action: KeyAction, is_repeat: bool) -> EngineEffect {
         let mut text_ops = Vec::new();
         let mut host_actions = Vec::new();
@@ -458,27 +487,13 @@ impl PluriaboardEngine {
                     ShiftState::Off => ShiftState::OneShot,
                     ShiftState::OneShot | ShiftState::CapsLock => ShiftState::Off,
                 };
-                self.build_effect(
-                    text_ops,
-                    None,
-                    FeedbackHint {
-                        haptic: HapticKind::Modifier,
-                        sound: SoundKind::Standard,
-                    },
-                    host_actions,
-                )
+                self.shift_is_auto = false;
+                self.modifier_effect(text_ops, None, SoundKind::Standard, host_actions)
             }
             KeyAction::ShiftDoubleTap => {
                 self.shift_state = ShiftState::CapsLock;
-                self.build_effect(
-                    text_ops,
-                    None,
-                    FeedbackHint {
-                        haptic: HapticKind::Modifier,
-                        sound: SoundKind::Standard,
-                    },
-                    host_actions,
-                )
+                self.shift_is_auto = false;
+                self.modifier_effect(text_ops, None, SoundKind::Standard, host_actions)
             }
             KeyAction::SwitchLayer(layer) => {
                 self.active_layer = layer;
@@ -486,42 +501,19 @@ impl PluriaboardEngine {
                     self.refresh_auto_cap();
                 } else {
                     self.shift_state = ShiftState::Off;
+                    self.shift_is_auto = false;
                 }
-                self.build_effect(
-                    text_ops,
-                    None,
-                    FeedbackHint {
-                        haptic: HapticKind::Modifier,
-                        sound: SoundKind::Standard,
-                    },
-                    host_actions,
-                )
+                self.modifier_effect(text_ops, None, SoundKind::Standard, host_actions)
             }
             KeyAction::NextInputMethod => {
                 let candidates = self.flush_active_composition(&mut text_ops);
                 host_actions.push(HostAction::RequestNextInputMethod);
-                self.build_effect(
-                    text_ops,
-                    candidates,
-                    FeedbackHint {
-                        haptic: HapticKind::Modifier,
-                        sound: SoundKind::Standard,
-                    },
-                    host_actions,
-                )
+                self.modifier_effect(text_ops, candidates, SoundKind::Standard, host_actions)
             }
             KeyAction::DismissKeyboard => {
                 let candidates = self.flush_active_composition(&mut text_ops);
                 host_actions.push(HostAction::DismissKeyboard);
-                self.build_effect(
-                    text_ops,
-                    candidates,
-                    FeedbackHint {
-                        haptic: HapticKind::Modifier,
-                        sound: SoundKind::None,
-                    },
-                    host_actions,
-                )
+                self.modifier_effect(text_ops, candidates, SoundKind::None, host_actions)
             }
             KeyAction::LayoutKey(_) => unreachable!("LayoutKey already resolved"),
             other => {
@@ -605,11 +597,13 @@ impl KeyboardEngine for PluriaboardEngine {
             _ => KeyboardLayer::Alphabetic,
         };
 
-        self.shift_state = if self.should_auto_capitalize() {
-            ShiftState::OneShot
+        if self.should_auto_capitalize() {
+            self.shift_state = ShiftState::OneShot;
+            self.shift_is_auto = true;
         } else {
-            ShiftState::Off
-        };
+            self.shift_state = ShiftState::Off;
+            self.shift_is_auto = false;
+        }
 
         let candidates = self.clear_candidates_delta();
         self.build_effect(Vec::new(), candidates, FeedbackHint::default(), Vec::new())
@@ -626,6 +620,7 @@ impl KeyboardEngine for PluriaboardEngine {
 
         self.buffer.clear_all();
         self.shift_state = ShiftState::Off;
+        self.shift_is_auto = false;
         let candidates = self.clear_candidates_delta();
 
         self.build_effect(text_ops, candidates, FeedbackHint::default(), Vec::new())
@@ -642,11 +637,13 @@ impl KeyboardEngine for PluriaboardEngine {
         }
 
         if self.shift_state != ShiftState::CapsLock {
-            self.shift_state = if self.should_auto_capitalize() {
-                ShiftState::OneShot
+            if self.should_auto_capitalize() {
+                self.shift_state = ShiftState::OneShot;
+                self.shift_is_auto = true;
             } else {
-                ShiftState::Off
-            };
+                self.shift_state = ShiftState::Off;
+                self.shift_is_auto = false;
+            }
         }
 
         let candidates = self.clear_candidates_delta();
@@ -665,6 +662,7 @@ impl KeyboardEngine for PluriaboardEngine {
                 }
                 if self.shift_state != ShiftState::CapsLock {
                     self.shift_state = ShiftState::Off;
+                    self.shift_is_auto = false;
                     self.refresh_auto_cap();
                 }
                 self.build_effect(text_ops, candidates, FeedbackHint::default(), host_actions)
@@ -788,6 +786,7 @@ impl KeyboardEngine for PluriaboardEngine {
             shift_state: self.shift_state,
             active_ime_id: desc.id.clone(),
             active_language_tag: desc.language_tag.clone(),
+            active_ime_display_name: desc.display_name.clone(),
             enter_action: self.context.enter_action,
             is_composing: self.ime.is_composing(),
             privacy_mode: self.context.effective_privacy(),
@@ -1004,6 +1003,11 @@ mod tests {
         let after_space = engine.handle_key(key_press(KeyAction::Space));
         assert_eq!(after_space.ui_state.shift_state, ShiftState::OneShot);
         assert_eq!(engine.buffer().text_before_cursor(), "Hi. ");
+
+        // Backspacing the space cancels auto-cap OneShot so mid-sentence typing isn't capitalized.
+        let after_bs = engine.handle_key(key_press(KeyAction::Backspace));
+        assert_eq!(after_bs.ui_state.shift_state, ShiftState::Off);
+        assert_eq!(engine.buffer().text_before_cursor(), "Hi.");
     }
 
     #[test]

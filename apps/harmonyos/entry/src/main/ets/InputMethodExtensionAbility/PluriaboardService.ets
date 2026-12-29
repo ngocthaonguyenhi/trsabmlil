@@ -33,6 +33,7 @@ export default class PluriaboardService extends InputMethodExtensionAbility
   private textInputClient: inputMethodEngine.TextInputClient | null = null;
   private panel: inputMethodEngine.Panel | null = null;
   private cachedLayoutRevision: number = 0;
+  private hasActivePreview: boolean = false;
 
   onCreate(_want: Want): void {
     AppStorage.setOrCreate<PanelEventDispatcher>('pluriaboardDispatcher', this);
@@ -44,11 +45,13 @@ export default class PluriaboardService extends InputMethodExtensionAbility
 
     this.imeAbility.on('inputStart', (_kbController, client) => {
       this.textInputClient = client;
+      this.hasActivePreview = false;
       this.syncFocusIn(client);
       this.ensurePanelShown();
     });
 
     this.imeAbility.on('inputStop', () => {
+      this.hasActivePreview = false;
       this.dispatch({ type: 'focusOut' });
       this.textInputClient = null;
     });
@@ -134,13 +137,24 @@ export default class PluriaboardService extends InputMethodExtensionAbility
   private applyTextOp(client: inputMethodEngine.TextInputClient, op: FfiTextOp): void {
     switch (op.type) {
       case 'commitText':
-        client.insertTextSync(op.text);
+        if (this.hasActivePreview) {
+          // Replace active preview span atomically instead of inserting duplicate text after it.
+          client.setPreviewTextSync(op.text, { start: -1, end: -1 });
+          client.finishTextPreviewSync();
+          this.hasActivePreview = false;
+        } else if (op.text.length > 0) {
+          client.insertTextSync(op.text);
+        }
         break;
       case 'setComposingText':
         client.setPreviewTextSync(op.text, { start: -1, end: -1 });
+        this.hasActivePreview = op.text.length > 0;
         break;
       case 'finishComposing':
-        client.finishTextPreviewSync();
+        if (this.hasActivePreview) {
+          client.finishTextPreviewSync();
+          this.hasActivePreview = false;
+        }
         break;
       case 'deleteSurrounding':
         if (op.beforeUtf16 > 0) {

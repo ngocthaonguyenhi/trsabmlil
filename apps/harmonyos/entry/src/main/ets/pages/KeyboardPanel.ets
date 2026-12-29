@@ -54,7 +54,7 @@ struct KeyboardPanel {
             return '↵';
         }
       case 'space':
-        return state.activeLanguageTag;
+        return state.activeImeDisplayName;
       default:
         if (state.shiftState !== 'off' && spec.shiftedLabel) {
           return spec.shiftedLabel;

@@ -328,6 +328,7 @@ pub struct FfiUiStateSnapshot {
     pub shift_state: FfiShiftState,
     pub active_ime_id: String,
     pub active_language_tag: String,
+    pub active_ime_display_name: String,
     pub enter_action: FfiEditorAction,
     pub is_composing: bool,
     pub privacy_mode: FfiPrivacyMode,
@@ -687,6 +688,7 @@ fn dispatch_single(state: &mut SessionState, event: FfiSessionEvent) -> EngineEf
             state.engine.on_surrounding_changed(surrounding.into())
         }
         FfiSessionEvent::KeyPress { action, is_repeat } => {
+            let is_layout_tap = matches!(action, FfiKeyAction::LayoutKey { .. });
             let Some(core_action) = action.into_core() else {
                 return EngineEffect {
                     text_ops: Vec::new(),
@@ -699,10 +701,29 @@ fn dispatch_single(state: &mut SessionState, event: FfiSessionEvent) -> EngineEf
                     host_actions: Vec::new(),
                 };
             };
-            state.engine.handle_key(KeyEvent::KeyPress {
+            let mut effect = state.engine.handle_key(KeyEvent::KeyPress {
                 action: core_action,
                 is_repeat,
-            })
+            });
+            // Tapping the layout's globe key (`LayoutKey`) cycles Pluriaboard's internal
+            // input methods (`core.direct` -> `vi.telex` -> `vi.vni`), whereas an explicit
+            // `FfiKeyAction::NextInputMethod` (e.g., globe long-press) delegates to the OS host.
+            if is_layout_tap
+                && effect
+                    .host_actions
+                    .contains(&HostAction::RequestNextInputMethod)
+            {
+                effect
+                    .host_actions
+                    .retain(|a| !matches!(a, HostAction::RequestNextInputMethod));
+                let switch_eff = state.cycle_ime();
+                effect.text_ops.extend(switch_eff.text_ops);
+                effect.ui_state = switch_eff.ui_state;
+                if switch_eff.candidates.is_some() {
+                    effect.candidates = switch_eff.candidates;
+                }
+            }
+            effect
         }
         FfiSessionEvent::CommitAlternate { text } => {
             state.engine.handle_key(KeyEvent::CommitAlternate(text))
@@ -1069,6 +1090,7 @@ impl From<UiStateSnapshot> for FfiUiStateSnapshot {
             shift_state: v.shift_state.into(),
             active_ime_id: v.active_ime_id,
             active_language_tag: v.active_language_tag,
+            active_ime_display_name: v.active_ime_display_name,
             enter_action: v.enter_action.into(),
             is_composing: v.is_composing,
             privacy_mode: v.privacy_mode.into(),
@@ -1258,6 +1280,43 @@ mod tests {
     }
 
     #[test]
+    fn globe_layout_key_cycles_internal_imes_while_explicit_next_ime_requests_host_switch() {
+        let session = PluriaboardSession::new();
+        let globe_id = session
+            .active_layout()
+            .layers
+            .into_iter()
+            .find(|l| l.layer == FfiKeyboardLayer::Alphabetic)
+            .unwrap()
+            .rows
+            .into_iter()
+            .flat_map(|r| r.keys.into_iter())
+            .find(|k| k.behavior_kind == FfiKeyBehaviorKind::NextInputMethod)
+            .unwrap()
+            .id;
+
+        let e1 = session.dispatch(FfiSessionEvent::KeyPress {
+            action: FfiKeyAction::LayoutKey { id: globe_id },
+            is_repeat: false,
+        });
+        assert_eq!(e1.ui_state.active_ime_id, "vi.telex");
+        assert_eq!(e1.host_actions, Vec::new());
+
+        let e2 = session.dispatch(FfiSessionEvent::KeyPress {
+            action: FfiKeyAction::LayoutKey { id: globe_id },
+            is_repeat: false,
+        });
+        assert_eq!(e2.ui_state.active_ime_id, "vi.vni");
+        assert_eq!(e2.host_actions, Vec::new());
+
+        let e3 = session.dispatch(FfiSessionEvent::KeyPress {
+            action: FfiKeyAction::NextInputMethod,
+            is_repeat: false,
+        });
+        assert_eq!(e3.host_actions, vec![FfiHostAction::RequestNextInputMethod]);
+    }
+
+    #[test]
     fn ime_switching_and_vietnamese_telex_vni_end_to_end_across_ffi() {
         let session = PluriaboardSession::new();
         let imes = session.available_input_methods();
@@ -1295,6 +1354,7 @@ mod tests {
         let eff = session.dispatch_batch(events);
         assert_eq!(eff.ui_state.active_ime_id, "vi.telex");
         assert_eq!(eff.ui_state.active_language_tag, "vi-VN");
+        assert_eq!(eff.ui_state.active_ime_display_name, "Tiếng Việt (Telex)");
         assert_eq!(
             eff.text_ops.last(),
             Some(&FfiTextOp::CommitText {

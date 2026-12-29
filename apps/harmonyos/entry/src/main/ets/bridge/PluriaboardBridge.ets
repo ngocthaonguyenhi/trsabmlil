@@ -124,6 +124,7 @@ export interface FfiUiStateSnapshot {
   shiftState: FfiShiftState;
   activeImeId: string;
   activeLanguageTag: string;
+  activeImeDisplayName: string;
   enterAction: FfiEditorAction;
   isComposing: boolean;
   privacyMode: FfiPrivacyMode;

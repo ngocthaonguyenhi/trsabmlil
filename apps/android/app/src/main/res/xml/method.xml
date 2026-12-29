@@ -4,5 +4,15 @@
     <subtype
         android:imeSubtypeLocale="en_US"
         android:imeSubtypeMode="keyboard"
-        android:label="English (QWERTY)" />
+        android:label="English (US)" />
+    <subtype
+        android:imeSubtypeLocale="vi_VN"
+        android:imeSubtypeMode="keyboard"
+        android:imeSubtypeExtraValue="scheme=telex"
+        android:label="Tiếng Việt (Telex)" />
+    <subtype
+        android:imeSubtypeLocale="vi_VN"
+        android:imeSubtypeMode="keyboard"
+        android:imeSubtypeExtraValue="scheme=vni"
+        android:label="Tiếng Việt (VNI)" />
 </input-method>
