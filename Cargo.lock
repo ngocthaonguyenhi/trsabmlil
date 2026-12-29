@@ -323,6 +323,10 @@ checksum = "b4596b6d070b27117e987119b4dac604f3c58cfb0b191112e24771b2faeac1a6"
 name = "pluriaboard-ffi"
 version = "0.1.0"
 dependencies = [
+ "pluriaboard-ime-chinese",
+ "pluriaboard-ime-hannom",
+ "pluriaboard-ime-japanese",
+ "pluriaboard-ime-korean",
  "pluriaboard-ime-vietnamese",
  "pluriaboard-keyboard-engine",
  "pluriaboard-text-engine",
@@ -330,6 +334,39 @@ dependencies = [
  "serde",
  "serde_json",
  "uniffi",
+]
+
+[[package]]
+name = "pluriaboard-ime-chinese"
+version = "0.1.0"
+dependencies = [
+ "pluriaboard-keyboard-engine",
+ "pluriaboard-text-engine",
+]
+
+[[package]]
+name = "pluriaboard-ime-hannom"
+version = "0.1.0"
+dependencies = [
+ "pluriaboard-ime-vietnamese",
+ "pluriaboard-keyboard-engine",
+ "pluriaboard-text-engine",
+]
+
+[[package]]
+name = "pluriaboard-ime-japanese"
+version = "0.1.0"
+dependencies = [
+ "pluriaboard-keyboard-engine",
+ "pluriaboard-text-engine",
+]
+
+[[package]]
+name = "pluriaboard-ime-korean"
+version = "0.1.0"
+dependencies = [
+ "pluriaboard-keyboard-engine",
+ "pluriaboard-text-engine",
 ]
 
 [[package]]

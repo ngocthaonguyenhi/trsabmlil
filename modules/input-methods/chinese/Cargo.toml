@@ -1,0 +1,14 @@
+[package]
+name = "pluriaboard-ime-chinese"
+description = "Chinese Mandarin Pinyin syllable segmenter and Hanzi conversion InputMethod for Pluriaboard"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+pluriaboard-keyboard-engine = { workspace = true }
+pluriaboard-text-engine = { workspace = true }
+
+[lints]
+workspace = true

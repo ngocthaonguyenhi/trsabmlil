@@ -1,0 +1,14 @@
+[package]
+name = "pluriaboard-ime-cantonese"
+description = "Cantonese LSHK Jyutping InputMethod with tone-aware Yue vernacular and phrase candidates"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+pluriaboard-keyboard-engine = { workspace = true }
+pluriaboard-text-engine = { workspace = true }
+
+[lints]
+workspace = true

@@ -5,6 +5,13 @@ members = [
     "core/keyboard-engine",
     "core/unicode-engine",
     "modules/input-methods/vietnamese",
+    "modules/input-methods/hannom",
+    "modules/input-methods/tay",
+    "modules/input-methods/zhuang",
+    "modules/input-methods/cantonese",
+    "modules/input-methods/chinese",
+    "modules/input-methods/japanese",
+    "modules/input-methods/korean",
     "interfaces/ffi",
 ]
 
@@ -12,7 +19,7 @@ members = [
 version = "0.1.0"
 edition = "2021"
 rust-version = "1.77"
-license = "MIT"
+license = "MIT OR Apache-2.0"
 repository = "https://github.com/ngocthaonguyenhi/Pluriaboard"
 
 [workspace.dependencies]
@@ -20,6 +27,13 @@ pluriaboard-text-engine = { path = "core/text-engine" }
 pluriaboard-keyboard-engine = { path = "core/keyboard-engine" }
 pluriaboard-unicode-engine = { path = "core/unicode-engine" }
 pluriaboard-ime-vietnamese = { path = "modules/input-methods/vietnamese" }
+pluriaboard-ime-hannom = { path = "modules/input-methods/hannom" }
+pluriaboard-ime-tay = { path = "modules/input-methods/tay" }
+pluriaboard-ime-zhuang = { path = "modules/input-methods/zhuang" }
+pluriaboard-ime-cantonese = { path = "modules/input-methods/cantonese" }
+pluriaboard-ime-chinese = { path = "modules/input-methods/chinese" }
+pluriaboard-ime-japanese = { path = "modules/input-methods/japanese" }
+pluriaboard-ime-korean = { path = "modules/input-methods/korean" }
 unicode-segmentation = "1.12"
 unicode-normalization = "0.1.24"
 serde = { version = "1.0", features = ["derive"] }

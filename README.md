@@ -55,7 +55,8 @@ flowchart TB
         KE["keyboard-engine<br/>PluriaboardEngine, 4-Layer Layout, Shift/AutoCap, Privacy Guard"]
         TE["text-engine<br/>GraphemeTextBuffer, NFC, Preedit Diffing, RecomposeWord"]
         UE["unicode-engine<br/>Static .rodata Catalog, Ranked Search, Favorites & Recents"]
-        VI["modules/input-methods/vietnamese<br/>Telex & VNI, Modern/Traditional Tones, Bilingual Auto-Restore"]
+        VI["ime-vietnamese & ime-hannom<br/>Telex, VNI & Sino-Nôm (漢喃)"]
+        CJK["ime-chinese / ime-japanese / ime-korean<br/>Pinyin, Romaji-Kana-Kanji, Dubeolsik Hangul"]
     end
 
     Android -->|1 JNI call / key| UniFFI
@@ -66,7 +67,9 @@ flowchart TB
     UniFFI --> UE
     KE --> TE
     KE --> VI
+    KE --> CJK
     VI --> TE
+    CJK --> TE
 ```
 
 ---
@@ -86,7 +89,11 @@ pluriaboard/
 │   └── unicode-engine/              # Categorized special-character picker, search index, favorites/recents
 ├── modules/
 │   └── input-methods/
-│       └── vietnamese/              # Vietnamese Telex & VNI InputMethod implementations
+│       ├── vietnamese/              # Vietnamese Telex & VNI InputMethod implementations
+│       ├── hannom/                  # Vietnamese Sino-Nôm (漢喃) Quốc ngữ Telex -> Ideograph IME
+│       ├── chinese/                 # Chinese Mandarin Pinyin segmenter & multi-clause Hanzi IME
+│       ├── japanese/                # Japanese Romaji -> Hiragana / Katakana / Kanji IME
+│       └── korean/                  # Korean 2-Set (Dubeolsik) Hangul Jamo automaton IME
 ├── interfaces/
 │   └── ffi/                         # UniFFI exports + C-ABI JSON entrypoint + uniffi-bindgen CLI
 └── scripts/
@@ -97,8 +104,19 @@ pluriaboard/
 
 ## Implemented Capabilities
 
-### 1. Multilingual Input Methods (`English` + `Vietnamese Telex & VNI`)
-- Built-in hot-swappable modules cycled via the `🌐` globe key (`core.direct` → `vi.telex` → `vi.vni`) with live spacebar label updates (`English (US)`, `Tiếng Việt (Telex)`, `Tiếng Việt (VNI)`).
+### 1. Multilingual Input Methods (`7 Built-In Modules`)
+All seven input methods plug cleanly into `KeyboardEngine`'s `InputMethod` trait and can be hot-switched via `SwitchInputMethod` or cycled via the `🌐` globe key (`core.direct` → `vi.telex` → `vi.vni` → `vi.hannom` → `zh.pinyin` → `ja.romaji` → `ko.hangul`):
+
+| Module ID | Language / Script | Highlights |
+| --- | --- | --- |
+| `core.direct` | **English (US QWERTY)** | Zero-allocation direct pass-through, 4-layer layout, Shift/CapsLock, sentence auto-cap |
+| `vi.telex` | **Tiếng Việt (Telex)** | Modern & Traditional tones, `qu`/`gi` glides, `ươ` & `ưa`, `RecomposeWord`, English auto-restore |
+| `vi.vni` | **Tiếng Việt (VNI)** | Numeric tone/shape modifiers (`0..9`), double-digit escape (`a11` → `a1`), standalone numbers |
+| `vi.hannom` | **Hán-Nôm (`漢喃`)** | Telex Quốc ngữ preedit → Sino-Vietnamese (`越`, `南`) & astral Extension B Chữ Nôm (`𡨸`, `𠊛`, `𡗶`) |
+| `zh.pinyin` | **中文 (拼音 / Pinyin)** | Greedy syllable segmentation (`ni'hao'shi'jie`), `v` → `ü` (`女`, `绿`), partial multi-clause commit |
+| `ja.romaji` | **日本語 (ローマ字)** | Hepburn/Kunrei Romaji → Hiragana (`っ`, `きゃ/しゃ/ちゃ`, `ん`), Kanji & algorithmic Katakana candidates |
+| `ko.hangul` | **한국어 (두벌식 / 2-Set)** | Pure Unicode Jamo automaton (`U+AC00..D7A3`), compound batchim (`ㄺ`, `ㅄ`), Jongseong syllable split (`한`+`ㅏ`→`하나`), sub-Jamo backspace |
+
 - **Vietnamese Linguistic Accuracy (`pluriaboard-ime-vietnamese`):**
   - **Orthography Styles:** Toggleable **Modern** (`hoà`, `khoẻ`, `thuý`) and **Traditional** (`hòa`, `khỏe`, `thúy`) tone placement, with automatic retroactive tone shifting when codas are added or removed (`hòa` + `n` → `hoàn`, `hoàn` + `⌫` → `hòa`).
   - **Special Onsets & Compounds:** Proper `qu-` and `gi-` glide handling (`quá`, `quốc`, `quý`, `giá`, `giường`, `gì`), compound `ươ` in any key order (`truongwf` / `truwongf` → `trường`, `ruouwj` → `rượu`, `dduocwj` / `duocwdj` / `duoc795` → `được`), and `ua` + `w` → `ưa` (`muaw` → `mưa`, `cuawr` → `cửa`, `giuawx` → `giữa`) while preserving `quanw` → `quăn` and `hoanw` → `hoăn`.
@@ -164,9 +182,9 @@ This updates:
 ## Roadmap
 
 - [x] **Phase 1 — Foundation:** Rust workspace, grapheme-safe `text-engine`, `keyboard-engine` (4-layer QWERTY, Shift/AutoCap, privacy guardrails), coarse-grained UniFFI & C-ABI bridges, and Android/iOS/HarmonyOS IME host prototypes.
-- [x] **Phase 2 — Multilingual Core:** Pluggable `InputMethod` protocol, Vietnamese (Telex & VNI) + English modules with `RecomposeWord`, and categorized Unicode/Special Character picker.
+- [x] **Phase 2 — Multilingual Core:** Pluggable `InputMethod` protocol, English (`core.direct`), Vietnamese (`vi.telex`, `vi.vni`), Vietnamese Sino-Nôm (`vi.hannom`), Chinese Pinyin (`zh.pinyin`), Japanese Romaji-Kana-Kanji (`ja.romaji`), Korean 2-Set Hangul (`ko.hangul`), and categorized Unicode/Special Character picker.
 - [ ] **Phase 3 — Customization & Media:** Declarative JSON/TOML Theme Engine, custom layout parser, live preview UI, Emoji/Kaomoji picker, and personal dictionary.
-- [ ] **Phase 4 — Intelligence & Services:** Memory-mapped (`mmap`) FST dictionary & autocorrect, context suggestion ranker, and opt-in Translation & Voice (STT/TTS) provider traits.
+- [ ] **Phase 4 — Intelligence & Services:** Full-scale memory-mapped (`mmap`) FST dictionaries (expanding built-in `.rodata` CJK & Hán-Nôm lexicons), autocorrect, context suggestion ranker, and opt-in Translation & Voice (STT/TTS) provider traits.
 - [ ] **Phase 5 — Companion Apps & Cross-Platform Packaging:** Full Jetpack Compose, SwiftUI, and ArkUI companion configuration apps and multi-arch CI artifacts.
 - [ ] **Phase 6 — Ecosystem:** Public Module SDK, no-JIT sandboxed IME runtime (`wasmi` / `Rhai`), developer docs, and community module registry.
 
@@ -174,4 +192,13 @@ This updates:
 
 ## License
 
-Released under the [MIT License](LICENSE).
+Dual-licensed under either of:
+
+- **Apache License, Version 2.0** ([LICENSE-APACHE](LICENSE-APACHE) or http://www.apache.org/licenses/LICENSE-2.0)
+- **MIT License** ([LICENSE-MIT](LICENSE-MIT) or http://opensource.org/licenses/MIT)
+
+at your option.
+
+### Contribution
+
+Unless you explicitly state otherwise, any contribution intentionally submitted for inclusion in Pluriaboard by you, as defined in the Apache-2.0 license, shall be dual-licensed as above, without any additional terms or conditions.

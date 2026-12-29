@@ -1,0 +1,15 @@
+[package]
+name = "pluriaboard-ime-hannom"
+description = "Vietnamese Sino-Nom (Han-Nom) Quoc ngu Telex-to-Ideograph InputMethod for Pluriaboard"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+pluriaboard-ime-vietnamese = { workspace = true }
+pluriaboard-keyboard-engine = { workspace = true }
+pluriaboard-text-engine = { workspace = true }
+
+[lints]
+workspace = true

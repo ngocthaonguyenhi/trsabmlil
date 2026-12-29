@@ -1,0 +1,14 @@
+[package]
+name = "pluriaboard-ime-zhuang"
+description = "Zhuang (Vahcuengh) InputMethod supporting 1982 Standard Latin, Sawndip ideographs, and 1957 Sawcuengh orthography"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+pluriaboard-keyboard-engine = { workspace = true }
+pluriaboard-text-engine = { workspace = true }
+
+[lints]
+workspace = true

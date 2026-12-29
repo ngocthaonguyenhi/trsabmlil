@@ -12,6 +12,10 @@ use serde::{Deserialize, Serialize};
 
 pub mod c_abi;
 
+use pluriaboard_ime_chinese::PinyinInputMethod;
+use pluriaboard_ime_hannom::HanNomInputMethod;
+use pluriaboard_ime_japanese::JapaneseRomajiInputMethod;
+use pluriaboard_ime_korean::HangulInputMethod;
 use pluriaboard_ime_vietnamese::{
     TelexInputMethod, ToneStyle, VietnameseConfig, VniInputMethod,
 };
@@ -412,7 +416,15 @@ pub struct FfiKeyboardLayout {
 // UniFFI Session Object
 // ---------------------------------------------------------------------------
 
-const BUILTIN_IME_IDS: [&str; 3] = ["core.direct", "vi.telex", "vi.vni"];
+const BUILTIN_IME_IDS: [&str; 7] = [
+    "core.direct",
+    "vi.telex",
+    "vi.vni",
+    "vi.hannom",
+    "zh.pinyin",
+    "ja.romaji",
+    "ko.hangul",
+];
 
 #[derive(Debug)]
 struct SessionState {
@@ -437,6 +449,10 @@ impl SessionState {
             "core.direct" => Some(Box::new(DirectInputMethod::english_qwerty())),
             "vi.telex" => Some(Box::new(TelexInputMethod::telex(self.vi_config))),
             "vi.vni" => Some(Box::new(VniInputMethod::vni(self.vi_config))),
+            "vi.hannom" => Some(Box::new(HanNomInputMethod::new())),
+            "zh.pinyin" => Some(Box::new(PinyinInputMethod::new())),
+            "ja.romaji" => Some(Box::new(JapaneseRomajiInputMethod::new())),
+            "ko.hangul" => Some(Box::new(HangulInputMethod::new())),
             _ => None,
         }
     }
@@ -1317,12 +1333,76 @@ mod tests {
     }
 
     #[test]
+    fn cjk_and_hannom_modules_work_end_to_end_across_ffi() {
+        let session = PluriaboardSession::new();
+        let mut ctx = android_context();
+        ctx.auto_capitalize = FfiAutoCapMode::None;
+        session.dispatch(FfiSessionEvent::FocusIn {
+            context: ctx,
+            surrounding: FfiSurroundingSnapshot {
+                before_cursor: String::new(),
+                selected: String::new(),
+                after_cursor: String::new(),
+            },
+        });
+
+        let type_and_space = |ime_id: &str, text: &str| -> FfiEngineEffect {
+            let mut batch = vec![FfiSessionEvent::SwitchInputMethod {
+                ime_id: ime_id.to_owned(),
+            }];
+            for ch in text.chars() {
+                batch.push(FfiSessionEvent::KeyPress {
+                    action: FfiKeyAction::CodePoint { scalar: ch as u32 },
+                    is_repeat: false,
+                });
+            }
+            batch.push(FfiSessionEvent::KeyPress {
+                action: FfiKeyAction::Space,
+                is_repeat: false,
+            });
+            session.dispatch_batch(batch)
+        };
+
+        let zh = type_and_space("zh.pinyin", "nihao");
+        assert!(zh.text_ops.contains(&FfiTextOp::CommitText {
+            text: "你好".to_owned(),
+            relative_cursor_graphemes: 0,
+        }));
+
+        let hn = type_and_space("vi.hannom", "chuwx");
+        assert!(hn.text_ops.contains(&FfiTextOp::CommitText {
+            text: "𡨸".to_owned(),
+            relative_cursor_graphemes: 0,
+        }));
+
+        let ja = type_and_space("ja.romaji", "nihongo");
+        assert!(ja.text_ops.contains(&FfiTextOp::CommitText {
+            text: "日本語".to_owned(),
+            relative_cursor_graphemes: 0,
+        }));
+
+        let ko = type_and_space("ko.hangul", "gksrmf");
+        assert!(ko.text_ops.contains(&FfiTextOp::CommitText {
+            text: "한".to_owned(),
+            relative_cursor_graphemes: 0,
+        }));
+        assert!(ko.text_ops.contains(&FfiTextOp::CommitText {
+            text: "글".to_owned(),
+            relative_cursor_graphemes: 0,
+        }));
+    }
+
+    #[test]
     fn ime_switching_and_vietnamese_telex_vni_end_to_end_across_ffi() {
         let session = PluriaboardSession::new();
         let imes = session.available_input_methods();
-        assert_eq!(imes.len(), 3);
+        assert_eq!(imes.len(), 7);
         assert_eq!(imes[1].id, "vi.telex");
         assert_eq!(imes[2].id, "vi.vni");
+        assert_eq!(imes[3].id, "vi.hannom");
+        assert_eq!(imes[4].id, "zh.pinyin");
+        assert_eq!(imes[5].id, "ja.romaji");
+        assert_eq!(imes[6].id, "ko.hangul");
 
         let mut ctx = android_context();
         ctx.auto_capitalize = FfiAutoCapMode::None;
