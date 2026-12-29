@@ -1,3 +1,11 @@
+# Rust / Cargo #
+################
+/target/
+**/*.rs.bk
+*.pdb
+*.dylib
+*.a
+
 # Compiled source #
 ###################
 *.com

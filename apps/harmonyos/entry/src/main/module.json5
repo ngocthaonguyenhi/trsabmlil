@@ -1,0 +1,21 @@
+{
+  "module": {
+    "name": "entry",
+    "type": "entry",
+    "description": "Pluriaboard HarmonyOS Input Method Extension",
+    "mainElement": "PluriaboardService",
+    "deviceTypes": ["phone", "tablet", "2in1"],
+    "deliveryWithInstall": true,
+    "installationFree": false,
+    "pages": "$profile:main_pages",
+    "extensionAbilities": [
+      {
+        "name": "PluriaboardService",
+        "srcEntry": "./ets/InputMethodExtensionAbility/PluriaboardService.ets",
+        "type": "inputMethod",
+        "exported": true,
+        "description": "Pluriaboard Multilingual Keyboard"
+      }
+    ]
+  }
+}

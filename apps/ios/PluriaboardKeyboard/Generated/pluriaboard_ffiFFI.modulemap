@@ -1,0 +1,4 @@
+module pluriaboard_ffiFFI {
+    header "pluriaboard_ffiFFI.h"
+    export *
+}

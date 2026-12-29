@@ -1,0 +1,43 @@
+[workspace]
+resolver = "2"
+members = [
+    "core/text-engine",
+    "core/keyboard-engine",
+    "interfaces/ffi",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.77"
+license = "MIT"
+repository = "https://github.com/ngocthaonguyenhi/Pluriaboard"
+
+[workspace.dependencies]
+pluriaboard-text-engine = { path = "core/text-engine" }
+pluriaboard-keyboard-engine = { path = "core/keyboard-engine" }
+unicode-segmentation = "1.12"
+unicode-normalization = "0.1.24"
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+uniffi = "0.28"
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+missing_debug_implementations = "warn"
+
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }
+pedantic = { level = "warn", priority = -1 }
+module_name_repetitions = "allow"
+must_use_candidate = "allow"
+missing_errors_doc = "allow"
+missing_panics_doc = "allow"
+struct_excessive_bools = "allow"
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true
