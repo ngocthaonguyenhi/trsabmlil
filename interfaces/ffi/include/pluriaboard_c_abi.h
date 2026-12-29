@@ -52,6 +52,37 @@ char *pluriaboard_session_active_layout_json(PluriaboardSessionHandle *handle);
  */
 char *pluriaboard_session_ui_state_json(PluriaboardSessionHandle *handle);
 
+/** Fetch available built-in input methods (JSON array of FfiInputMethodInfo). */
+char *pluriaboard_session_available_imes_json(PluriaboardSessionHandle *handle);
+
+/** Fetch Unicode picker category tabs (JSON array of FfiUnicodeCategoryInfo). */
+char *pluriaboard_session_unicode_categories_json(PluriaboardSessionHandle *handle);
+
+/** Fetch Unicode items in a category (category_json is a JSON string like "\"currency\""). */
+char *pluriaboard_session_unicode_category_entries_json(
+    PluriaboardSessionHandle *handle,
+    const char *category_json
+);
+
+/** Search Unicode symbols by symbol, U+XXXX codepoint, name, or keyword. */
+char *pluriaboard_session_unicode_search_json(
+    PluriaboardSessionHandle *handle,
+    const char *query,
+    unsigned int limit
+);
+
+/** Fetch pinned favorite Unicode symbols as UTF-8 JSON. */
+char *pluriaboard_session_unicode_favorites_json(PluriaboardSessionHandle *handle);
+
+/** Fetch privacy-aware recent Unicode symbols as UTF-8 JSON. */
+char *pluriaboard_session_unicode_recents_json(PluriaboardSessionHandle *handle);
+
+/** Toggle a favorite symbol. Returns 1 if now favorited, 0 otherwise. */
+int pluriaboard_session_unicode_toggle_favorite(
+    PluriaboardSessionHandle *handle,
+    const char *symbol
+);
+
 /** Free a string returned by any pluriaboard_session_*_json function. Safe on NULL. */
 void pluriaboard_string_free(char *ptr);
 

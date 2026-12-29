@@ -20,8 +20,10 @@ default = []
 bindgen-cli = ["uniffi/cli"]
 
 [dependencies]
+pluriaboard-ime-vietnamese = { workspace = true }
 pluriaboard-keyboard-engine = { workspace = true }
 pluriaboard-text-engine = { workspace = true }
+pluriaboard-unicode-engine = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
 uniffi = { workspace = true }

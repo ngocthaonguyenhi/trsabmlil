@@ -323,11 +323,21 @@ checksum = "b4596b6d070b27117e987119b4dac604f3c58cfb0b191112e24771b2faeac1a6"
 name = "pluriaboard-ffi"
 version = "0.1.0"
 dependencies = [
+ "pluriaboard-ime-vietnamese",
  "pluriaboard-keyboard-engine",
  "pluriaboard-text-engine",
+ "pluriaboard-unicode-engine",
  "serde",
  "serde_json",
  "uniffi",
+]
+
+[[package]]
+name = "pluriaboard-ime-vietnamese"
+version = "0.1.0"
+dependencies = [
+ "pluriaboard-keyboard-engine",
+ "pluriaboard-text-engine",
 ]
 
 [[package]]
@@ -343,6 +353,13 @@ version = "0.1.0"
 dependencies = [
  "unicode-normalization",
  "unicode-segmentation",
+]
+
+[[package]]
+name = "pluriaboard-unicode-engine"
+version = "0.1.0"
+dependencies = [
+ "pluriaboard-keyboard-engine",
 ]
 
 [[package]]

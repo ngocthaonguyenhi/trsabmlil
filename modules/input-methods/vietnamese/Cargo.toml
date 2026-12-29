@@ -1,0 +1,14 @@
+[package]
+name = "pluriaboard-ime-vietnamese"
+description = "Vietnamese Telex and VNI InputMethod implementations with Modern/Traditional tone rules and grapheme-safe word recomposition"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+pluriaboard-keyboard-engine = { workspace = true }
+pluriaboard-text-engine = { workspace = true }
+
+[lints]
+workspace = true

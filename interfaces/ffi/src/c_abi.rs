@@ -8,7 +8,7 @@ use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::ptr;
 use std::sync::Arc;
 
-use crate::{FfiSessionEvent, PluriaboardSession};
+use crate::{FfiSessionEvent, FfiUnicodeCategory, PluriaboardSession};
 
 /// Opaque C handle owning an `Arc<PluriaboardSession>`.
 pub struct PluriaboardSessionHandle {
@@ -140,6 +140,147 @@ pub unsafe extern "C" fn pluriaboard_session_ui_state_json(
         serde_json::to_string(&state).map_or(ptr::null_mut(), to_c_string)
     }))
     .unwrap_or(ptr::null_mut())
+}
+
+/// Serialize all built-in `FfiInputMethodInfo` entries to UTF-8 JSON.
+///
+/// # Safety
+/// `handle` must be a live handle from `pluriaboard_session_new`.
+#[no_mangle]
+pub unsafe extern "C" fn pluriaboard_session_available_imes_json(
+    handle: *mut PluriaboardSessionHandle,
+) -> *mut c_char {
+    if handle.is_null() {
+        return ptr::null_mut();
+    }
+    catch_unwind(AssertUnwindSafe(|| {
+        let imes = (*handle).session.available_input_methods();
+        serde_json::to_string(&imes).map_or(ptr::null_mut(), to_c_string)
+    }))
+    .unwrap_or(ptr::null_mut())
+}
+
+/// Serialize all `FfiUnicodeCategoryInfo` tabs to UTF-8 JSON.
+///
+/// # Safety
+/// `handle` must be a live handle from `pluriaboard_session_new`.
+#[no_mangle]
+pub unsafe extern "C" fn pluriaboard_session_unicode_categories_json(
+    handle: *mut PluriaboardSessionHandle,
+) -> *mut c_char {
+    if handle.is_null() {
+        return ptr::null_mut();
+    }
+    catch_unwind(AssertUnwindSafe(|| {
+        let cats = (*handle).session.unicode_categories();
+        serde_json::to_string(&cats).map_or(ptr::null_mut(), to_c_string)
+    }))
+    .unwrap_or(ptr::null_mut())
+}
+
+/// Serialize `FfiUnicodeItem` entries for a JSON-quoted `FfiUnicodeCategory` (e.g. `"currency"`).
+///
+/// # Safety
+/// `handle` must be a live handle and `category_json` a valid UTF-8 C string.
+#[no_mangle]
+pub unsafe extern "C" fn pluriaboard_session_unicode_category_entries_json(
+    handle: *mut PluriaboardSessionHandle,
+    category_json: *const c_char,
+) -> *mut c_char {
+    if handle.is_null() {
+        return ptr::null_mut();
+    }
+    catch_unwind(AssertUnwindSafe(|| {
+        let Some(raw) = read_utf8(category_json) else {
+            return ptr::null_mut();
+        };
+        let Ok(category) = serde_json::from_str::<FfiUnicodeCategory>(raw) else {
+            return ptr::null_mut();
+        };
+        let items = (*handle).session.unicode_entries_by_category(category);
+        serde_json::to_string(&items).map_or(ptr::null_mut(), to_c_string)
+    }))
+    .unwrap_or(ptr::null_mut())
+}
+
+/// Search Unicode special characters and return a JSON array of `FfiUnicodeItem`.
+///
+/// # Safety
+/// `handle` must be a live handle and `query` a valid UTF-8 C string.
+#[no_mangle]
+pub unsafe extern "C" fn pluriaboard_session_unicode_search_json(
+    handle: *mut PluriaboardSessionHandle,
+    query: *const c_char,
+    limit: u32,
+) -> *mut c_char {
+    if handle.is_null() {
+        return ptr::null_mut();
+    }
+    catch_unwind(AssertUnwindSafe(|| {
+        let Some(q) = read_utf8(query) else {
+            return ptr::null_mut();
+        };
+        let items = (*handle).session.unicode_search(q.to_owned(), limit);
+        serde_json::to_string(&items).map_or(ptr::null_mut(), to_c_string)
+    }))
+    .unwrap_or(ptr::null_mut())
+}
+
+/// Serialize favorite `FfiUnicodeItem`s to UTF-8 JSON.
+///
+/// # Safety
+/// `handle` must be a live handle from `pluriaboard_session_new`.
+#[no_mangle]
+pub unsafe extern "C" fn pluriaboard_session_unicode_favorites_json(
+    handle: *mut PluriaboardSessionHandle,
+) -> *mut c_char {
+    if handle.is_null() {
+        return ptr::null_mut();
+    }
+    catch_unwind(AssertUnwindSafe(|| {
+        let items = (*handle).session.unicode_favorites();
+        serde_json::to_string(&items).map_or(ptr::null_mut(), to_c_string)
+    }))
+    .unwrap_or(ptr::null_mut())
+}
+
+/// Serialize recent `FfiUnicodeItem`s to UTF-8 JSON.
+///
+/// # Safety
+/// `handle` must be a live handle from `pluriaboard_session_new`.
+#[no_mangle]
+pub unsafe extern "C" fn pluriaboard_session_unicode_recents_json(
+    handle: *mut PluriaboardSessionHandle,
+) -> *mut c_char {
+    if handle.is_null() {
+        return ptr::null_mut();
+    }
+    catch_unwind(AssertUnwindSafe(|| {
+        let items = (*handle).session.unicode_recents();
+        serde_json::to_string(&items).map_or(ptr::null_mut(), to_c_string)
+    }))
+    .unwrap_or(ptr::null_mut())
+}
+
+/// Toggle favorite state for `symbol`. Returns `1` if now favorited, `0` otherwise.
+///
+/// # Safety
+/// `handle` must be a live handle and `symbol` a valid UTF-8 C string.
+#[no_mangle]
+pub unsafe extern "C" fn pluriaboard_session_unicode_toggle_favorite(
+    handle: *mut PluriaboardSessionHandle,
+    symbol: *const c_char,
+) -> i32 {
+    if handle.is_null() {
+        return 0;
+    }
+    catch_unwind(AssertUnwindSafe(|| {
+        let Some(sym) = read_utf8(symbol) else {
+            return 0;
+        };
+        i32::from((*handle).session.unicode_toggle_favorite(sym.to_owned()))
+    }))
+    .unwrap_or(0)
 }
 
 /// Free a UTF-8 C string previously returned by `pluriaboard_session_*_json`. Safe on NULL.

@@ -724,6 +724,20 @@ internal interface UniffiForeignFutureCompleteVoid : com.sun.jna.Callback {
 
 
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 // A JNA Library to expose the extern-C FFI definitions.
 // This is an implementation detail which will be called internally by the public API.
 
@@ -751,12 +765,26 @@ internal interface UniffiLib : Library {
     ): Pointer
     fun uniffi_pluriaboard_ffi_fn_method_pluriaboardsession_active_layout(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
+    fun uniffi_pluriaboard_ffi_fn_method_pluriaboardsession_available_input_methods(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
     fun uniffi_pluriaboard_ffi_fn_method_pluriaboardsession_dispatch(`ptr`: Pointer,`event`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     fun uniffi_pluriaboard_ffi_fn_method_pluriaboardsession_dispatch_batch(`ptr`: Pointer,`events`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     fun uniffi_pluriaboard_ffi_fn_method_pluriaboardsession_ui_state(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
+    fun uniffi_pluriaboard_ffi_fn_method_pluriaboardsession_unicode_categories(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_pluriaboard_ffi_fn_method_pluriaboardsession_unicode_entries_by_category(`ptr`: Pointer,`category`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_pluriaboard_ffi_fn_method_pluriaboardsession_unicode_favorites(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_pluriaboard_ffi_fn_method_pluriaboardsession_unicode_recents(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_pluriaboard_ffi_fn_method_pluriaboardsession_unicode_search(`ptr`: Pointer,`query`: RustBuffer.ByValue,`limit`: Int,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_pluriaboard_ffi_fn_method_pluriaboardsession_unicode_toggle_favorite(`ptr`: Pointer,`symbol`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): Byte
     fun ffi_pluriaboard_ffi_rustbuffer_alloc(`size`: Long,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     fun ffi_pluriaboard_ffi_rustbuffer_from_bytes(`bytes`: ForeignBytes.ByValue,uniffi_out_err: UniffiRustCallStatus, 
@@ -871,11 +899,25 @@ internal interface UniffiLib : Library {
     ): Unit
     fun uniffi_pluriaboard_ffi_checksum_method_pluriaboardsession_active_layout(
     ): Short
+    fun uniffi_pluriaboard_ffi_checksum_method_pluriaboardsession_available_input_methods(
+    ): Short
     fun uniffi_pluriaboard_ffi_checksum_method_pluriaboardsession_dispatch(
     ): Short
     fun uniffi_pluriaboard_ffi_checksum_method_pluriaboardsession_dispatch_batch(
     ): Short
     fun uniffi_pluriaboard_ffi_checksum_method_pluriaboardsession_ui_state(
+    ): Short
+    fun uniffi_pluriaboard_ffi_checksum_method_pluriaboardsession_unicode_categories(
+    ): Short
+    fun uniffi_pluriaboard_ffi_checksum_method_pluriaboardsession_unicode_entries_by_category(
+    ): Short
+    fun uniffi_pluriaboard_ffi_checksum_method_pluriaboardsession_unicode_favorites(
+    ): Short
+    fun uniffi_pluriaboard_ffi_checksum_method_pluriaboardsession_unicode_recents(
+    ): Short
+    fun uniffi_pluriaboard_ffi_checksum_method_pluriaboardsession_unicode_search(
+    ): Short
+    fun uniffi_pluriaboard_ffi_checksum_method_pluriaboardsession_unicode_toggle_favorite(
     ): Short
     fun uniffi_pluriaboard_ffi_checksum_constructor_pluriaboardsession_new(
     ): Short
@@ -899,6 +941,9 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
     if (lib.uniffi_pluriaboard_ffi_checksum_method_pluriaboardsession_active_layout() != 21162.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if (lib.uniffi_pluriaboard_ffi_checksum_method_pluriaboardsession_available_input_methods() != 36664.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if (lib.uniffi_pluriaboard_ffi_checksum_method_pluriaboardsession_dispatch() != 6405.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
@@ -906,6 +951,24 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_pluriaboard_ffi_checksum_method_pluriaboardsession_ui_state() != 9943.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_pluriaboard_ffi_checksum_method_pluriaboardsession_unicode_categories() != 35184.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_pluriaboard_ffi_checksum_method_pluriaboardsession_unicode_entries_by_category() != 38010.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_pluriaboard_ffi_checksum_method_pluriaboardsession_unicode_favorites() != 45063.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_pluriaboard_ffi_checksum_method_pluriaboardsession_unicode_recents() != 46727.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_pluriaboard_ffi_checksum_method_pluriaboardsession_unicode_search() != 19198.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_pluriaboard_ffi_checksum_method_pluriaboardsession_unicode_toggle_favorite() != 61330.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_pluriaboard_ffi_checksum_constructor_pluriaboardsession_new() != 59148.toShort()) {
@@ -1305,6 +1368,11 @@ public interface PluriaboardSessionInterface {
     fun `activeLayout`(): FfiKeyboardLayout
     
     /**
+     * List all built-in input methods available in this session.
+     */
+    fun `availableInputMethods`(): List<FfiInputMethodInfo>
+    
+    /**
      * Process a single event in exactly one FFI crossing.
      */
     fun `dispatch`(`event`: FfiSessionEvent): FfiEngineEffect
@@ -1319,6 +1387,36 @@ public interface PluriaboardSessionInterface {
      * Read current UI state (cold-start query; normal interactions already embed `ui_state`).
      */
     fun `uiState`(): FfiUiStateSnapshot
+    
+    /**
+     * List Unicode & Special Character picker category tabs.
+     */
+    fun `unicodeCategories`(): List<FfiUnicodeCategoryInfo>
+    
+    /**
+     * Fetch all special character entries in a single picker category.
+     */
+    fun `unicodeEntriesByCategory`(`category`: FfiUnicodeCategory): List<FfiUnicodeItem>
+    
+    /**
+     * Return pinned favorite Unicode symbols.
+     */
+    fun `unicodeFavorites`(): List<FfiUnicodeItem>
+    
+    /**
+     * Return recently used Unicode symbols (empty in Incognito/Password sessions).
+     */
+    fun `unicodeRecents`(): List<FfiUnicodeItem>
+    
+    /**
+     * Search special characters by symbol, Unicode hex codepoint (`U+20AB`), name, or keyword.
+     */
+    fun `unicodeSearch`(`query`: kotlin.String, `limit`: kotlin.UInt): List<FfiUnicodeItem>
+    
+    /**
+     * Pin or unpin a symbol in favorites. Returns `true` if now favorited.
+     */
+    fun `unicodeToggleFavorite`(`symbol`: kotlin.String): kotlin.Boolean
     
     companion object
 }
@@ -1433,6 +1531,21 @@ open class PluriaboardSession: Disposable, AutoCloseable, PluriaboardSessionInte
 
     
     /**
+     * List all built-in input methods available in this session.
+     */override fun `availableInputMethods`(): List<FfiInputMethodInfo> {
+            return FfiConverterSequenceTypeFfiInputMethodInfo.lift(
+    callWithPointer {
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_pluriaboard_ffi_fn_method_pluriaboardsession_available_input_methods(
+        it, _status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
      * Process a single event in exactly one FFI crossing.
      */override fun `dispatch`(`event`: FfiSessionEvent): FfiEngineEffect {
             return FfiConverterTypeFfiEngineEffect.lift(
@@ -1471,6 +1584,96 @@ open class PluriaboardSession: Disposable, AutoCloseable, PluriaboardSessionInte
     uniffiRustCall() { _status ->
     UniffiLib.INSTANCE.uniffi_pluriaboard_ffi_fn_method_pluriaboardsession_ui_state(
         it, _status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * List Unicode & Special Character picker category tabs.
+     */override fun `unicodeCategories`(): List<FfiUnicodeCategoryInfo> {
+            return FfiConverterSequenceTypeFfiUnicodeCategoryInfo.lift(
+    callWithPointer {
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_pluriaboard_ffi_fn_method_pluriaboardsession_unicode_categories(
+        it, _status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * Fetch all special character entries in a single picker category.
+     */override fun `unicodeEntriesByCategory`(`category`: FfiUnicodeCategory): List<FfiUnicodeItem> {
+            return FfiConverterSequenceTypeFfiUnicodeItem.lift(
+    callWithPointer {
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_pluriaboard_ffi_fn_method_pluriaboardsession_unicode_entries_by_category(
+        it, FfiConverterTypeFfiUnicodeCategory.lower(`category`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * Return pinned favorite Unicode symbols.
+     */override fun `unicodeFavorites`(): List<FfiUnicodeItem> {
+            return FfiConverterSequenceTypeFfiUnicodeItem.lift(
+    callWithPointer {
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_pluriaboard_ffi_fn_method_pluriaboardsession_unicode_favorites(
+        it, _status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * Return recently used Unicode symbols (empty in Incognito/Password sessions).
+     */override fun `unicodeRecents`(): List<FfiUnicodeItem> {
+            return FfiConverterSequenceTypeFfiUnicodeItem.lift(
+    callWithPointer {
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_pluriaboard_ffi_fn_method_pluriaboardsession_unicode_recents(
+        it, _status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * Search special characters by symbol, Unicode hex codepoint (`U+20AB`), name, or keyword.
+     */override fun `unicodeSearch`(`query`: kotlin.String, `limit`: kotlin.UInt): List<FfiUnicodeItem> {
+            return FfiConverterSequenceTypeFfiUnicodeItem.lift(
+    callWithPointer {
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_pluriaboard_ffi_fn_method_pluriaboardsession_unicode_search(
+        it, FfiConverterString.lower(`query`),FfiConverterUInt.lower(`limit`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * Pin or unpin a symbol in favorites. Returns `true` if now favorited.
+     */override fun `unicodeToggleFavorite`(`symbol`: kotlin.String): kotlin.Boolean {
+            return FfiConverterBoolean.lift(
+    callWithPointer {
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_pluriaboard_ffi_fn_method_pluriaboardsession_unicode_toggle_favorite(
+        it, FfiConverterString.lower(`symbol`),_status)
 }
     }
     )
@@ -1704,6 +1907,46 @@ public object FfiConverterTypeFfiInputContext: FfiConverterRustBuffer<FfiInputCo
             FfiConverterTypeFfiAutoCapMode.write(value.`autoCapitalize`, buf)
             FfiConverterTypeFfiPrivacyMode.write(value.`privacy`, buf)
             FfiConverterTypeFfiHostCapabilities.write(value.`hostCaps`, buf)
+    }
+}
+
+
+
+data class FfiInputMethodInfo (
+    var `id`: kotlin.String, 
+    var `languageTag`: kotlin.String, 
+    var `displayName`: kotlin.String, 
+    var `usesComposition`: kotlin.Boolean
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeFfiInputMethodInfo: FfiConverterRustBuffer<FfiInputMethodInfo> {
+    override fun read(buf: ByteBuffer): FfiInputMethodInfo {
+        return FfiInputMethodInfo(
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterBoolean.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: FfiInputMethodInfo) = (
+            FfiConverterString.allocationSize(value.`id`) +
+            FfiConverterString.allocationSize(value.`languageTag`) +
+            FfiConverterString.allocationSize(value.`displayName`) +
+            FfiConverterBoolean.allocationSize(value.`usesComposition`)
+    )
+
+    override fun write(value: FfiInputMethodInfo, buf: ByteBuffer) {
+            FfiConverterString.write(value.`id`, buf)
+            FfiConverterString.write(value.`languageTag`, buf)
+            FfiConverterString.write(value.`displayName`, buf)
+            FfiConverterBoolean.write(value.`usesComposition`, buf)
     }
 }
 
@@ -1951,6 +2194,94 @@ public object FfiConverterTypeFfiUiStateSnapshot: FfiConverterRustBuffer<FfiUiSt
             FfiConverterBoolean.write(value.`isComposing`, buf)
             FfiConverterTypeFfiPrivacyMode.write(value.`privacyMode`, buf)
             FfiConverterULong.write(value.`layoutRevision`, buf)
+    }
+}
+
+
+
+data class FfiUnicodeCategoryInfo (
+    var `category`: FfiUnicodeCategory, 
+    var `id`: kotlin.String, 
+    var `displayName`: kotlin.String, 
+    var `icon`: kotlin.String
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeFfiUnicodeCategoryInfo: FfiConverterRustBuffer<FfiUnicodeCategoryInfo> {
+    override fun read(buf: ByteBuffer): FfiUnicodeCategoryInfo {
+        return FfiUnicodeCategoryInfo(
+            FfiConverterTypeFfiUnicodeCategory.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: FfiUnicodeCategoryInfo) = (
+            FfiConverterTypeFfiUnicodeCategory.allocationSize(value.`category`) +
+            FfiConverterString.allocationSize(value.`id`) +
+            FfiConverterString.allocationSize(value.`displayName`) +
+            FfiConverterString.allocationSize(value.`icon`)
+    )
+
+    override fun write(value: FfiUnicodeCategoryInfo, buf: ByteBuffer) {
+            FfiConverterTypeFfiUnicodeCategory.write(value.`category`, buf)
+            FfiConverterString.write(value.`id`, buf)
+            FfiConverterString.write(value.`displayName`, buf)
+            FfiConverterString.write(value.`icon`, buf)
+    }
+}
+
+
+
+data class FfiUnicodeItem (
+    var `value`: kotlin.String, 
+    var `display`: kotlin.String, 
+    var `name`: kotlin.String, 
+    var `codepoint`: kotlin.UInt, 
+    var `category`: FfiUnicodeCategory, 
+    var `isFavorite`: kotlin.Boolean
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeFfiUnicodeItem: FfiConverterRustBuffer<FfiUnicodeItem> {
+    override fun read(buf: ByteBuffer): FfiUnicodeItem {
+        return FfiUnicodeItem(
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterUInt.read(buf),
+            FfiConverterTypeFfiUnicodeCategory.read(buf),
+            FfiConverterBoolean.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: FfiUnicodeItem) = (
+            FfiConverterString.allocationSize(value.`value`) +
+            FfiConverterString.allocationSize(value.`display`) +
+            FfiConverterString.allocationSize(value.`name`) +
+            FfiConverterUInt.allocationSize(value.`codepoint`) +
+            FfiConverterTypeFfiUnicodeCategory.allocationSize(value.`category`) +
+            FfiConverterBoolean.allocationSize(value.`isFavorite`)
+    )
+
+    override fun write(value: FfiUnicodeItem, buf: ByteBuffer) {
+            FfiConverterString.write(value.`value`, buf)
+            FfiConverterString.write(value.`display`, buf)
+            FfiConverterString.write(value.`name`, buf)
+            FfiConverterUInt.write(value.`codepoint`, buf)
+            FfiConverterTypeFfiUnicodeCategory.write(value.`category`, buf)
+            FfiConverterBoolean.write(value.`isFavorite`, buf)
     }
 }
 
@@ -2669,6 +3000,11 @@ sealed class FfiSessionEvent {
         companion object
     }
     
+    data class CommitUnicodeSymbol(
+        val `symbol`: kotlin.String) : FfiSessionEvent() {
+        companion object
+    }
+    
     data class MoveCursor(
         val `deltaGraphemes`: kotlin.Int) : FfiSessionEvent() {
         companion object
@@ -2679,6 +3015,19 @@ sealed class FfiSessionEvent {
     
     data class SelectCandidate(
         val `index`: kotlin.UInt) : FfiSessionEvent() {
+        companion object
+    }
+    
+    data class SwitchInputMethod(
+        val `imeId`: kotlin.String) : FfiSessionEvent() {
+        companion object
+    }
+    
+    object CycleInputMethod : FfiSessionEvent()
+    
+    
+    data class SetVietnameseToneStyle(
+        val `style`: FfiVietnameseToneStyle) : FfiSessionEvent() {
         companion object
     }
     
@@ -2708,12 +3057,22 @@ public object FfiConverterTypeFfiSessionEvent : FfiConverterRustBuffer<FfiSessio
             5 -> FfiSessionEvent.CommitAlternate(
                 FfiConverterString.read(buf),
                 )
-            6 -> FfiSessionEvent.MoveCursor(
+            6 -> FfiSessionEvent.CommitUnicodeSymbol(
+                FfiConverterString.read(buf),
+                )
+            7 -> FfiSessionEvent.MoveCursor(
                 FfiConverterInt.read(buf),
                 )
-            7 -> FfiSessionEvent.DeleteWordBackward
-            8 -> FfiSessionEvent.SelectCandidate(
+            8 -> FfiSessionEvent.DeleteWordBackward
+            9 -> FfiSessionEvent.SelectCandidate(
                 FfiConverterUInt.read(buf),
+                )
+            10 -> FfiSessionEvent.SwitchInputMethod(
+                FfiConverterString.read(buf),
+                )
+            11 -> FfiSessionEvent.CycleInputMethod
+            12 -> FfiSessionEvent.SetVietnameseToneStyle(
+                FfiConverterTypeFfiVietnameseToneStyle.read(buf),
                 )
             else -> throw RuntimeException("invalid enum value, something is very wrong!!")
         }
@@ -2756,6 +3115,13 @@ public object FfiConverterTypeFfiSessionEvent : FfiConverterRustBuffer<FfiSessio
                 + FfiConverterString.allocationSize(value.`text`)
             )
         }
+        is FfiSessionEvent.CommitUnicodeSymbol -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterString.allocationSize(value.`symbol`)
+            )
+        }
         is FfiSessionEvent.MoveCursor -> {
             // Add the size for the Int that specifies the variant plus the size needed for all fields
             (
@@ -2774,6 +3140,26 @@ public object FfiConverterTypeFfiSessionEvent : FfiConverterRustBuffer<FfiSessio
             (
                 4UL
                 + FfiConverterUInt.allocationSize(value.`index`)
+            )
+        }
+        is FfiSessionEvent.SwitchInputMethod -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterString.allocationSize(value.`imeId`)
+            )
+        }
+        is FfiSessionEvent.CycleInputMethod -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+            )
+        }
+        is FfiSessionEvent.SetVietnameseToneStyle -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterTypeFfiVietnameseToneStyle.allocationSize(value.`style`)
             )
         }
     }
@@ -2806,18 +3192,37 @@ public object FfiConverterTypeFfiSessionEvent : FfiConverterRustBuffer<FfiSessio
                 FfiConverterString.write(value.`text`, buf)
                 Unit
             }
-            is FfiSessionEvent.MoveCursor -> {
+            is FfiSessionEvent.CommitUnicodeSymbol -> {
                 buf.putInt(6)
+                FfiConverterString.write(value.`symbol`, buf)
+                Unit
+            }
+            is FfiSessionEvent.MoveCursor -> {
+                buf.putInt(7)
                 FfiConverterInt.write(value.`deltaGraphemes`, buf)
                 Unit
             }
             is FfiSessionEvent.DeleteWordBackward -> {
-                buf.putInt(7)
+                buf.putInt(8)
                 Unit
             }
             is FfiSessionEvent.SelectCandidate -> {
-                buf.putInt(8)
+                buf.putInt(9)
                 FfiConverterUInt.write(value.`index`, buf)
+                Unit
+            }
+            is FfiSessionEvent.SwitchInputMethod -> {
+                buf.putInt(10)
+                FfiConverterString.write(value.`imeId`, buf)
+                Unit
+            }
+            is FfiSessionEvent.CycleInputMethod -> {
+                buf.putInt(11)
+                Unit
+            }
+            is FfiSessionEvent.SetVietnameseToneStyle -> {
+                buf.putInt(12)
+                FfiConverterTypeFfiVietnameseToneStyle.write(value.`style`, buf)
                 Unit
             }
         }.let { /* this makes the `when` an expression, which ensures it is exhaustive */ }
@@ -3082,6 +3487,78 @@ public object FfiConverterTypeFfiTextOp : FfiConverterRustBuffer<FfiTextOp>{
 
 
 
+enum class FfiUnicodeCategory {
+    
+    MATH,
+    CURRENCY,
+    PROGRAMMING,
+    ARROWS,
+    SUPERSCRIPT_SUBSCRIPT,
+    COMBINING_MARKS,
+    PUNCTUATION_AND_SYMBOLS,
+    GREEK;
+    companion object
+}
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeFfiUnicodeCategory: FfiConverterRustBuffer<FfiUnicodeCategory> {
+    override fun read(buf: ByteBuffer) = try {
+        FfiUnicodeCategory.values()[buf.getInt() - 1]
+    } catch (e: IndexOutOfBoundsException) {
+        throw RuntimeException("invalid enum value, something is very wrong!!", e)
+    }
+
+    override fun allocationSize(value: FfiUnicodeCategory) = 4UL
+
+    override fun write(value: FfiUnicodeCategory, buf: ByteBuffer) {
+        buf.putInt(value.ordinal + 1)
+    }
+}
+
+
+
+
+
+
+enum class FfiVietnameseToneStyle {
+    
+    /**
+     * Modern orthography (chuẩn mới): `hoà`, `khoẻ`, `thuý`.
+     */
+    MODERN,
+    /**
+     * Traditional orthography (chuẩn cũ): `hòa`, `khỏe`, `thúy`.
+     */
+    TRADITIONAL;
+    companion object
+}
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeFfiVietnameseToneStyle: FfiConverterRustBuffer<FfiVietnameseToneStyle> {
+    override fun read(buf: ByteBuffer) = try {
+        FfiVietnameseToneStyle.values()[buf.getInt() - 1]
+    } catch (e: IndexOutOfBoundsException) {
+        throw RuntimeException("invalid enum value, something is very wrong!!", e)
+    }
+
+    override fun allocationSize(value: FfiVietnameseToneStyle) = 4UL
+
+    override fun write(value: FfiVietnameseToneStyle, buf: ByteBuffer) {
+        buf.putInt(value.ordinal + 1)
+    }
+}
+
+
+
+
+
+
 /**
  * @suppress
  */
@@ -3205,6 +3682,34 @@ public object FfiConverterSequenceTypeFfiCandidate: FfiConverterRustBuffer<List<
 /**
  * @suppress
  */
+public object FfiConverterSequenceTypeFfiInputMethodInfo: FfiConverterRustBuffer<List<FfiInputMethodInfo>> {
+    override fun read(buf: ByteBuffer): List<FfiInputMethodInfo> {
+        val len = buf.getInt()
+        return List<FfiInputMethodInfo>(len) {
+            FfiConverterTypeFfiInputMethodInfo.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<FfiInputMethodInfo>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeFfiInputMethodInfo.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<FfiInputMethodInfo>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeFfiInputMethodInfo.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
 public object FfiConverterSequenceTypeFfiKeySpec: FfiConverterRustBuffer<List<FfiKeySpec>> {
     override fun read(buf: ByteBuffer): List<FfiKeySpec> {
         val len = buf.getInt()
@@ -3279,6 +3784,62 @@ public object FfiConverterSequenceTypeFfiRowSpec: FfiConverterRustBuffer<List<Ff
         buf.putInt(value.size)
         value.iterator().forEach {
             FfiConverterTypeFfiRowSpec.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypeFfiUnicodeCategoryInfo: FfiConverterRustBuffer<List<FfiUnicodeCategoryInfo>> {
+    override fun read(buf: ByteBuffer): List<FfiUnicodeCategoryInfo> {
+        val len = buf.getInt()
+        return List<FfiUnicodeCategoryInfo>(len) {
+            FfiConverterTypeFfiUnicodeCategoryInfo.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<FfiUnicodeCategoryInfo>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeFfiUnicodeCategoryInfo.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<FfiUnicodeCategoryInfo>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeFfiUnicodeCategoryInfo.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypeFfiUnicodeItem: FfiConverterRustBuffer<List<FfiUnicodeItem>> {
+    override fun read(buf: ByteBuffer): List<FfiUnicodeItem> {
+        val len = buf.getInt()
+        return List<FfiUnicodeItem>(len) {
+            FfiConverterTypeFfiUnicodeItem.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<FfiUnicodeItem>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeFfiUnicodeItem.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<FfiUnicodeItem>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeFfiUnicodeItem.write(it, buf)
         }
     }
 }

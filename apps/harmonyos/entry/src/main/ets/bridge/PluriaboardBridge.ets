@@ -11,6 +11,39 @@ export type FfiHapticKind = 'none' | 'keyTap' | 'modifier' | 'delete' | 'error';
 export type FfiSoundKind = 'none' | 'standard' | 'delete' | 'space' | 'return';
 export type FfiHostAction = 'dismissKeyboard' | 'requestNextInputMethod';
 export type FfiKeyVisualRole = 'character' | 'modifier' | 'action' | 'spacebar';
+export type FfiVietnameseToneStyle = 'modern' | 'traditional';
+export type FfiUnicodeCategory =
+  | 'math'
+  | 'currency'
+  | 'programming'
+  | 'arrows'
+  | 'superscriptSubscript'
+  | 'combiningMarks'
+  | 'punctuationAndSymbols'
+  | 'greek';
+
+export interface FfiUnicodeCategoryInfo {
+  category: FfiUnicodeCategory;
+  id: string;
+  displayName: string;
+  icon: string;
+}
+
+export interface FfiUnicodeItem {
+  value: string;
+  display: string;
+  name: string;
+  codepoint: number;
+  category: FfiUnicodeCategory;
+  isFavorite: boolean;
+}
+
+export interface FfiInputMethodInfo {
+  id: string;
+  languageTag: string;
+  displayName: string;
+  usesComposition: boolean;
+}
 
 export interface FfiHostCapabilities {
   supportsComposingSpan: boolean;
@@ -52,9 +85,13 @@ export type FfiSessionEvent =
   | { type: 'surroundingChanged'; surrounding: FfiSurroundingSnapshot }
   | { type: 'keyPress'; action: FfiKeyAction; isRepeat: boolean }
   | { type: 'commitAlternate'; text: string }
+  | { type: 'commitUnicodeSymbol'; symbol: string }
   | { type: 'moveCursor'; deltaGraphemes: number }
   | { type: 'deleteWordBackward' }
-  | { type: 'selectCandidate'; index: number };
+  | { type: 'selectCandidate'; index: number }
+  | { type: 'switchInputMethod'; imeId: string }
+  | { type: 'cycleInputMethod' }
+  | { type: 'setVietnameseToneStyle'; style: FfiVietnameseToneStyle };
 
 export interface FfiCandidate {
   text: string;
@@ -177,5 +214,57 @@ export class PluriaboardBridge {
       throw new Error('Pluriaboard native uiState failed');
     }
     return JSON.parse(raw) as FfiUiStateSnapshot;
+  }
+
+  availableInputMethods(): FfiInputMethodInfo[] {
+    const raw = nativePluriaboard.availableImesJson(this.handle);
+    if (raw === null) {
+      throw new Error('Pluriaboard native availableInputMethods failed');
+    }
+    return JSON.parse(raw) as FfiInputMethodInfo[];
+  }
+
+  unicodeCategories(): FfiUnicodeCategoryInfo[] {
+    const raw = nativePluriaboard.unicodeCategoriesJson(this.handle);
+    if (raw === null) {
+      throw new Error('Pluriaboard native unicodeCategories failed');
+    }
+    return JSON.parse(raw) as FfiUnicodeCategoryInfo[];
+  }
+
+  unicodeEntriesByCategory(category: FfiUnicodeCategory): FfiUnicodeItem[] {
+    const raw = nativePluriaboard.unicodeCategoryEntriesJson(this.handle, JSON.stringify(category));
+    if (raw === null) {
+      throw new Error('Pluriaboard native unicodeEntriesByCategory failed');
+    }
+    return JSON.parse(raw) as FfiUnicodeItem[];
+  }
+
+  unicodeSearch(query: string, limit: number): FfiUnicodeItem[] {
+    const raw = nativePluriaboard.unicodeSearchJson(this.handle, query, limit);
+    if (raw === null) {
+      throw new Error('Pluriaboard native unicodeSearch failed');
+    }
+    return JSON.parse(raw) as FfiUnicodeItem[];
+  }
+
+  unicodeFavorites(): FfiUnicodeItem[] {
+    const raw = nativePluriaboard.unicodeFavoritesJson(this.handle);
+    if (raw === null) {
+      throw new Error('Pluriaboard native unicodeFavorites failed');
+    }
+    return JSON.parse(raw) as FfiUnicodeItem[];
+  }
+
+  unicodeRecents(): FfiUnicodeItem[] {
+    const raw = nativePluriaboard.unicodeRecentsJson(this.handle);
+    if (raw === null) {
+      throw new Error('Pluriaboard native unicodeRecents failed');
+    }
+    return JSON.parse(raw) as FfiUnicodeItem[];
+  }
+
+  unicodeToggleFavorite(symbol: string): boolean {
+    return nativePluriaboard.unicodeToggleFavorite(this.handle, symbol);
   }
 }

@@ -3,6 +3,8 @@ resolver = "2"
 members = [
     "core/text-engine",
     "core/keyboard-engine",
+    "core/unicode-engine",
+    "modules/input-methods/vietnamese",
     "interfaces/ffi",
 ]
 
@@ -16,6 +18,8 @@ repository = "https://github.com/ngocthaonguyenhi/Pluriaboard"
 [workspace.dependencies]
 pluriaboard-text-engine = { path = "core/text-engine" }
 pluriaboard-keyboard-engine = { path = "core/keyboard-engine" }
+pluriaboard-unicode-engine = { path = "core/unicode-engine" }
+pluriaboard-ime-vietnamese = { path = "modules/input-methods/vietnamese" }
 unicode-segmentation = "1.12"
 unicode-normalization = "0.1.24"
 serde = { version = "1.0", features = ["derive"] }

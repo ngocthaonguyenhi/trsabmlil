@@ -12,14 +12,20 @@ use serde::{Deserialize, Serialize};
 
 pub mod c_abi;
 
+use pluriaboard_ime_vietnamese::{
+    TelexInputMethod, ToneStyle, VietnameseConfig, VniInputMethod,
+};
 use pluriaboard_keyboard_engine::{
-    AutoCapMode, Candidate, CandidateKind, EngineEffect, FeedbackHint, HapticKind, HostAction,
-    InputContext, InputFieldType, KeyAction, KeyBehavior, KeyEvent, KeyId, KeySpec, KeyVisualRole,
-    KeyboardEngine, KeyboardLayer, KeyboardLayout, LayerSpec, PluriaboardEngine, PrivacyMode,
-    RowSpec, ShiftState, SoundKind, UiStateSnapshot,
+    AutoCapMode, Candidate, CandidateKind, DirectInputMethod, EngineEffect, FeedbackHint,
+    HapticKind, HostAction, InputContext, InputFieldType, InputMethod, KeyAction, KeyBehavior,
+    KeyEvent, KeyId, KeySpec, KeyVisualRole, KeyboardEngine, KeyboardLayer, KeyboardLayout,
+    LayerSpec, PluriaboardEngine, PrivacyMode, RowSpec, ShiftState, SoundKind, UiStateSnapshot,
 };
 use pluriaboard_text_engine::{
     EditorAction, HostCapabilities, SurroundingSnapshot, TextOp, DEFAULT_MAX_SURROUNDING_GRAPHEMES,
+};
+use pluriaboard_unicode_engine::{
+    UnicodeCategory, UnicodeCategoryInfo, UnicodeItem, UnicodePicker,
 };
 
 uniffi::setup_scaffolding!();
@@ -124,6 +130,57 @@ pub enum FfiKeyAction {
     DismissKeyboard,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, uniffi::Enum)]
+#[serde(rename_all = "camelCase")]
+pub enum FfiVietnameseToneStyle {
+    /// Modern orthography (chuẩn mới): `hoà`, `khoẻ`, `thuý`.
+    Modern,
+    /// Traditional orthography (chuẩn cũ): `hòa`, `khỏe`, `thúy`.
+    Traditional,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, uniffi::Enum)]
+#[serde(rename_all = "camelCase")]
+pub enum FfiUnicodeCategory {
+    Math,
+    Currency,
+    Programming,
+    Arrows,
+    SuperscriptSubscript,
+    CombiningMarks,
+    PunctuationAndSymbols,
+    Greek,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, uniffi::Record)]
+#[serde(rename_all = "camelCase")]
+pub struct FfiUnicodeCategoryInfo {
+    pub category: FfiUnicodeCategory,
+    pub id: String,
+    pub display_name: String,
+    pub icon: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, uniffi::Record)]
+#[serde(rename_all = "camelCase")]
+pub struct FfiUnicodeItem {
+    pub value: String,
+    pub display: String,
+    pub name: String,
+    pub codepoint: u32,
+    pub category: FfiUnicodeCategory,
+    pub is_favorite: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, uniffi::Record)]
+#[serde(rename_all = "camelCase")]
+pub struct FfiInputMethodInfo {
+    pub id: String,
+    pub language_tag: String,
+    pub display_name: String,
+    pub uses_composition: bool,
+}
+
 /// Unified inbound session event processed in a single FFI crossing.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, uniffi::Enum)]
 #[serde(tag = "type", rename_all = "camelCase")]
@@ -145,12 +202,25 @@ pub enum FfiSessionEvent {
         text: String,
     },
     #[serde(rename_all = "camelCase")]
+    CommitUnicodeSymbol {
+        symbol: String,
+    },
+    #[serde(rename_all = "camelCase")]
     MoveCursor {
         delta_graphemes: i32,
     },
     DeleteWordBackward,
     SelectCandidate {
         index: u32,
+    },
+    #[serde(rename_all = "camelCase")]
+    SwitchInputMethod {
+        ime_id: String,
+    },
+    CycleInputMethod,
+    #[serde(rename_all = "camelCase")]
+    SetVietnameseToneStyle {
+        style: FfiVietnameseToneStyle,
     },
 }
 
@@ -341,11 +411,83 @@ pub struct FfiKeyboardLayout {
 // UniFFI Session Object
 // ---------------------------------------------------------------------------
 
+const BUILTIN_IME_IDS: [&str; 3] = ["core.direct", "vi.telex", "vi.vni"];
+
+#[derive(Debug)]
+struct SessionState {
+    engine: PluriaboardEngine,
+    unicode_picker: UnicodePicker,
+    active_ime_id: String,
+    vi_config: VietnameseConfig,
+}
+
+impl SessionState {
+    fn new() -> Self {
+        Self {
+            engine: PluriaboardEngine::new(),
+            unicode_picker: UnicodePicker::new(),
+            active_ime_id: "core.direct".to_owned(),
+            vi_config: VietnameseConfig::default(),
+        }
+    }
+
+    fn build_ime(&self, ime_id: &str) -> Option<Box<dyn InputMethod>> {
+        match ime_id {
+            "core.direct" => Some(Box::new(DirectInputMethod::english_qwerty())),
+            "vi.telex" => Some(Box::new(TelexInputMethod::telex(self.vi_config))),
+            "vi.vni" => Some(Box::new(VniInputMethod::vni(self.vi_config))),
+            _ => None,
+        }
+    }
+
+    fn switch_ime(&mut self, ime_id: &str) -> EngineEffect {
+        let Some(ime) = self.build_ime(ime_id) else {
+            return EngineEffect {
+                text_ops: Vec::new(),
+                ui_state: self.engine.ui_state(),
+                candidates: None,
+                feedback: FeedbackHint {
+                    haptic: HapticKind::Error,
+                    sound: SoundKind::None,
+                },
+                host_actions: Vec::new(),
+            };
+        };
+        self.active_ime_id = ime_id.to_owned();
+        self.engine.switch_input_method(ime)
+    }
+
+    fn cycle_ime(&mut self) -> EngineEffect {
+        let current_idx = BUILTIN_IME_IDS
+            .iter()
+            .position(|&id| id == self.active_ime_id)
+            .unwrap_or(0);
+        let next_id = BUILTIN_IME_IDS[(current_idx + 1) % BUILTIN_IME_IDS.len()];
+        self.switch_ime(next_id)
+    }
+
+    fn set_vi_tone_style(&mut self, style: ToneStyle) -> EngineEffect {
+        self.vi_config.tone_style = style;
+        if self.active_ime_id == "vi.telex" || self.active_ime_id == "vi.vni" {
+            let active = self.active_ime_id.clone();
+            self.switch_ime(&active)
+        } else {
+            EngineEffect {
+                text_ops: Vec::new(),
+                ui_state: self.engine.ui_state(),
+                candidates: None,
+                feedback: FeedbackHint::default(),
+                host_actions: Vec::new(),
+            }
+        }
+    }
+}
+
 /// Stateful keyboard session held by the native IME service (e.g., Android `InputMethodService`,
 /// iOS `UIInputViewController`, HarmonyOS `InputMethodExtensionAbility`).
 #[derive(Debug, uniffi::Object)]
 pub struct PluriaboardSession {
-    engine: Mutex<PluriaboardEngine>,
+    state: Mutex<SessionState>,
 }
 
 #[uniffi::export]
@@ -353,31 +495,31 @@ impl PluriaboardSession {
     #[uniffi::constructor]
     pub fn new() -> Arc<Self> {
         Arc::new(Self {
-            engine: Mutex::new(PluriaboardEngine::new()),
+            state: Mutex::new(SessionState::new()),
         })
     }
 
     /// Process a single event in exactly one FFI crossing.
     pub fn dispatch(&self, event: FfiSessionEvent) -> FfiEngineEffect {
-        let mut engine = self
-            .engine
+        let mut state = self
+            .state
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
-        dispatch_single(&mut engine, event).into()
+        dispatch_single(&mut state, event).into()
     }
 
     /// Process a sequence of events under one lock and one FFI crossing,
     /// coalescing text operations and returning the resulting UI state snapshot.
     pub fn dispatch_batch(&self, events: Vec<FfiSessionEvent>) -> FfiEngineEffect {
-        let mut engine = self
-            .engine
+        let mut state = self
+            .state
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
 
         if events.is_empty() {
             return FfiEngineEffect {
                 text_ops: Vec::new(),
-                ui_state: engine.ui_state().into(),
+                ui_state: state.engine.ui_state().into(),
                 candidates: None,
                 feedback: FfiFeedbackHint {
                     haptic: FfiHapticKind::None,
@@ -396,7 +538,7 @@ impl PluriaboardSession {
         let mut host_actions = Vec::new();
 
         for event in events {
-            let eff: FfiEngineEffect = dispatch_single(&mut engine, event).into();
+            let eff: FfiEngineEffect = dispatch_single(&mut state, event).into();
             text_ops.extend(eff.text_ops);
             if let Some(cands) = eff.candidates {
                 latest_candidates = Some(cands);
@@ -411,7 +553,7 @@ impl PluriaboardSession {
 
         FfiEngineEffect {
             text_ops,
-            ui_state: engine.ui_state().into(),
+            ui_state: state.engine.ui_state().into(),
             candidates: latest_candidates,
             feedback: latest_feedback,
             host_actions,
@@ -421,39 +563,134 @@ impl PluriaboardSession {
     /// Fetch the full active declarative keyboard layout.
     /// Native views should cache this and re-fetch only when `ui_state.layout_revision` changes.
     pub fn active_layout(&self) -> FfiKeyboardLayout {
-        let engine = self
-            .engine
+        let state = self
+            .state
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
-        let revision = engine.ui_state().layout_revision;
-        layout_to_ffi(engine.active_layout(), revision)
+        let revision = state.engine.ui_state().layout_revision;
+        layout_to_ffi(state.engine.active_layout(), revision)
     }
 
     /// Read current UI state (cold-start query; normal interactions already embed `ui_state`).
     pub fn ui_state(&self) -> FfiUiStateSnapshot {
-        let engine = self
-            .engine
+        let state = self
+            .state
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
-        engine.ui_state().into()
+        state.engine.ui_state().into()
+    }
+
+    /// List all built-in input methods available in this session.
+    pub fn available_input_methods(&self) -> Vec<FfiInputMethodInfo> {
+        let state = self
+            .state
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        BUILTIN_IME_IDS
+            .iter()
+            .filter_map(|id| state.build_ime(id))
+            .map(|ime| {
+                let d = ime.descriptor();
+                FfiInputMethodInfo {
+                    id: d.id.clone(),
+                    language_tag: d.language_tag.clone(),
+                    display_name: d.display_name.clone(),
+                    uses_composition: d.capabilities.uses_composition,
+                }
+            })
+            .collect()
+    }
+
+    /// List Unicode & Special Character picker category tabs.
+    pub fn unicode_categories(&self) -> Vec<FfiUnicodeCategoryInfo> {
+        UnicodePicker::categories()
+            .iter()
+            .copied()
+            .map(Into::into)
+            .collect()
+    }
+
+    /// Fetch all special character entries in a single picker category.
+    pub fn unicode_entries_by_category(&self, category: FfiUnicodeCategory) -> Vec<FfiUnicodeItem> {
+        let state = self
+            .state
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        state
+            .unicode_picker
+            .entries_in_category(category.into())
+            .into_iter()
+            .map(Into::into)
+            .collect()
+    }
+
+    /// Search special characters by symbol, Unicode hex codepoint (`U+20AB`), name, or keyword.
+    pub fn unicode_search(&self, query: String, limit: u32) -> Vec<FfiUnicodeItem> {
+        let state = self
+            .state
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        state
+            .unicode_picker
+            .search(&query, limit as usize)
+            .into_iter()
+            .map(Into::into)
+            .collect()
+    }
+
+    /// Return pinned favorite Unicode symbols.
+    pub fn unicode_favorites(&self) -> Vec<FfiUnicodeItem> {
+        let state = self
+            .state
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        state
+            .unicode_picker
+            .favorites()
+            .into_iter()
+            .map(Into::into)
+            .collect()
+    }
+
+    /// Return recently used Unicode symbols (empty in Incognito/Password sessions).
+    pub fn unicode_recents(&self) -> Vec<FfiUnicodeItem> {
+        let state = self
+            .state
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        state
+            .unicode_picker
+            .recents()
+            .into_iter()
+            .map(Into::into)
+            .collect()
+    }
+
+    /// Pin or unpin a symbol in favorites. Returns `true` if now favorited.
+    pub fn unicode_toggle_favorite(&self, symbol: String) -> bool {
+        let mut state = self
+            .state
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        state.unicode_picker.toggle_favorite(&symbol)
     }
 }
 
-fn dispatch_single(engine: &mut PluriaboardEngine, event: FfiSessionEvent) -> EngineEffect {
+fn dispatch_single(state: &mut SessionState, event: FfiSessionEvent) -> EngineEffect {
     match event {
         FfiSessionEvent::FocusIn {
             context,
             surrounding,
-        } => engine.on_focus_in(context.into(), surrounding.into()),
-        FfiSessionEvent::FocusOut => engine.on_focus_out(),
+        } => state.engine.on_focus_in(context.into(), surrounding.into()),
+        FfiSessionEvent::FocusOut => state.engine.on_focus_out(),
         FfiSessionEvent::SurroundingChanged { surrounding } => {
-            engine.on_surrounding_changed(surrounding.into())
+            state.engine.on_surrounding_changed(surrounding.into())
         }
         FfiSessionEvent::KeyPress { action, is_repeat } => {
             let Some(core_action) = action.into_core() else {
                 return EngineEffect {
                     text_ops: Vec::new(),
-                    ui_state: engine.ui_state(),
+                    ui_state: state.engine.ui_state(),
                     candidates: None,
                     feedback: FeedbackHint {
                         haptic: HapticKind::Error,
@@ -462,25 +699,99 @@ fn dispatch_single(engine: &mut PluriaboardEngine, event: FfiSessionEvent) -> En
                     host_actions: Vec::new(),
                 };
             };
-            engine.handle_key(KeyEvent::KeyPress {
+            state.engine.handle_key(KeyEvent::KeyPress {
                 action: core_action,
                 is_repeat,
             })
         }
         FfiSessionEvent::CommitAlternate { text } => {
-            engine.handle_key(KeyEvent::CommitAlternate(text))
+            state.engine.handle_key(KeyEvent::CommitAlternate(text))
+        }
+        FfiSessionEvent::CommitUnicodeSymbol { symbol } => {
+            let privacy = state.engine.ui_state().privacy_mode;
+            state.unicode_picker.record_recent(&symbol, privacy);
+            state.engine.handle_key(KeyEvent::KeyPress {
+                action: KeyAction::Text(symbol),
+                is_repeat: false,
+            })
         }
         FfiSessionEvent::MoveCursor { delta_graphemes } => {
-            engine.handle_key(KeyEvent::MoveCursor(delta_graphemes))
+            state.engine.handle_key(KeyEvent::MoveCursor(delta_graphemes))
         }
-        FfiSessionEvent::DeleteWordBackward => engine.handle_key(KeyEvent::DeleteWordBackward),
-        FfiSessionEvent::SelectCandidate { index } => engine.select_candidate(index as usize),
+        FfiSessionEvent::DeleteWordBackward => state.engine.handle_key(KeyEvent::DeleteWordBackward),
+        FfiSessionEvent::SelectCandidate { index } => state.engine.select_candidate(index as usize),
+        FfiSessionEvent::SwitchInputMethod { ime_id } => state.switch_ime(&ime_id),
+        FfiSessionEvent::CycleInputMethod => state.cycle_ime(),
+        FfiSessionEvent::SetVietnameseToneStyle { style } => state.set_vi_tone_style(style.into()),
     }
 }
 
 // ---------------------------------------------------------------------------
 // Conversions
 // ---------------------------------------------------------------------------
+
+impl From<FfiVietnameseToneStyle> for ToneStyle {
+    fn from(v: FfiVietnameseToneStyle) -> Self {
+        match v {
+            FfiVietnameseToneStyle::Modern => Self::Modern,
+            FfiVietnameseToneStyle::Traditional => Self::Traditional,
+        }
+    }
+}
+
+impl From<FfiUnicodeCategory> for UnicodeCategory {
+    fn from(v: FfiUnicodeCategory) -> Self {
+        match v {
+            FfiUnicodeCategory::Math => Self::Math,
+            FfiUnicodeCategory::Currency => Self::Currency,
+            FfiUnicodeCategory::Programming => Self::Programming,
+            FfiUnicodeCategory::Arrows => Self::Arrows,
+            FfiUnicodeCategory::SuperscriptSubscript => Self::SuperscriptSubscript,
+            FfiUnicodeCategory::CombiningMarks => Self::CombiningMarks,
+            FfiUnicodeCategory::PunctuationAndSymbols => Self::PunctuationAndSymbols,
+            FfiUnicodeCategory::Greek => Self::Greek,
+        }
+    }
+}
+
+impl From<UnicodeCategory> for FfiUnicodeCategory {
+    fn from(v: UnicodeCategory) -> Self {
+        match v {
+            UnicodeCategory::Math => Self::Math,
+            UnicodeCategory::Currency => Self::Currency,
+            UnicodeCategory::Programming => Self::Programming,
+            UnicodeCategory::Arrows => Self::Arrows,
+            UnicodeCategory::SuperscriptSubscript => Self::SuperscriptSubscript,
+            UnicodeCategory::CombiningMarks => Self::CombiningMarks,
+            UnicodeCategory::PunctuationAndSymbols => Self::PunctuationAndSymbols,
+            UnicodeCategory::Greek => Self::Greek,
+        }
+    }
+}
+
+impl From<UnicodeCategoryInfo> for FfiUnicodeCategoryInfo {
+    fn from(v: UnicodeCategoryInfo) -> Self {
+        Self {
+            category: v.category.into(),
+            id: v.id.to_owned(),
+            display_name: v.display_name.to_owned(),
+            icon: v.icon.to_owned(),
+        }
+    }
+}
+
+impl From<UnicodeItem> for FfiUnicodeItem {
+    fn from(v: UnicodeItem) -> Self {
+        Self {
+            value: v.value,
+            display: v.display,
+            name: v.name,
+            codepoint: v.codepoint,
+            category: v.category.into(),
+            is_favorite: v.is_favorite,
+        }
+    }
+}
 
 fn saturating_u32(val: usize) -> u32 {
     u32::try_from(val).unwrap_or(u32::MAX)
@@ -944,5 +1255,136 @@ mod tests {
         });
         assert_eq!(eff.text_ops, Vec::new());
         assert_eq!(eff.feedback.haptic, FfiHapticKind::Error);
+    }
+
+    #[test]
+    fn ime_switching_and_vietnamese_telex_vni_end_to_end_across_ffi() {
+        let session = PluriaboardSession::new();
+        let imes = session.available_input_methods();
+        assert_eq!(imes.len(), 3);
+        assert_eq!(imes[1].id, "vi.telex");
+        assert_eq!(imes[2].id, "vi.vni");
+
+        let mut ctx = android_context();
+        ctx.auto_capitalize = FfiAutoCapMode::None;
+
+        let mut events = vec![
+            FfiSessionEvent::FocusIn {
+                context: ctx,
+                surrounding: FfiSurroundingSnapshot {
+                    before_cursor: String::new(),
+                    selected: String::new(),
+                    after_cursor: String::new(),
+                },
+            },
+            FfiSessionEvent::SwitchInputMethod {
+                ime_id: "vi.telex".to_owned(),
+            },
+        ];
+        for ch in "truongwf".chars() {
+            events.push(FfiSessionEvent::KeyPress {
+                action: FfiKeyAction::CodePoint { scalar: ch as u32 },
+                is_repeat: false,
+            });
+        }
+        events.push(FfiSessionEvent::KeyPress {
+            action: FfiKeyAction::Space,
+            is_repeat: false,
+        });
+
+        let eff = session.dispatch_batch(events);
+        assert_eq!(eff.ui_state.active_ime_id, "vi.telex");
+        assert_eq!(eff.ui_state.active_language_tag, "vi-VN");
+        assert_eq!(
+            eff.text_ops.last(),
+            Some(&FfiTextOp::CommitText {
+                text: " ".to_owned(),
+                relative_cursor_graphemes: 0,
+            })
+        );
+        assert!(eff.text_ops.contains(&FfiTextOp::CommitText {
+            text: "trường".to_owned(),
+            relative_cursor_graphemes: 0,
+        }));
+
+        // Cycle to VNI and switch tone style to Traditional ("hoa2" -> "hòa").
+        let cycle = session.dispatch(FfiSessionEvent::CycleInputMethod);
+        assert_eq!(cycle.ui_state.active_ime_id, "vi.vni");
+        session.dispatch(FfiSessionEvent::SetVietnameseToneStyle {
+            style: FfiVietnameseToneStyle::Traditional,
+        });
+
+        let vni_events: Vec<FfiSessionEvent> = "hoa2"
+            .chars()
+            .map(|ch| FfiSessionEvent::KeyPress {
+                action: FfiKeyAction::CodePoint { scalar: ch as u32 },
+                is_repeat: false,
+            })
+            .collect();
+        let vni_eff = session.dispatch_batch(vni_events);
+        assert_eq!(
+            vni_eff.text_ops.last(),
+            Some(&FfiTextOp::SetComposingText {
+                text: "hòa".to_owned(),
+                cursor_grapheme: 3,
+                cursor_utf16: 3,
+            })
+        );
+    }
+
+    #[test]
+    fn unicode_picker_search_favorites_and_incognito_recents_isolation() {
+        let session = PluriaboardSession::new();
+        assert!(session.unicode_categories().len() >= 8);
+
+        let hits = session.unicode_search("vnd".to_owned(), 5);
+        assert_eq!(hits.first().map(|i| i.value.as_str()), Some("₫"));
+
+        assert!(session.unicode_toggle_favorite("₫".to_owned()));
+        assert_eq!(session.unicode_favorites().len(), 1);
+
+        // Standard mode records recents.
+        session.dispatch(FfiSessionEvent::FocusIn {
+            context: android_context(),
+            surrounding: FfiSurroundingSnapshot {
+                before_cursor: String::new(),
+                selected: String::new(),
+                after_cursor: String::new(),
+            },
+        });
+        let commit = session.dispatch(FfiSessionEvent::CommitUnicodeSymbol {
+            symbol: "₫".to_owned(),
+        });
+        assert_eq!(
+            commit.text_ops,
+            vec![FfiTextOp::CommitText {
+                text: "₫".to_owned(),
+                relative_cursor_graphemes: 0,
+            }]
+        );
+        assert_eq!(session.unicode_recents().len(), 1);
+
+        // Incognito mode commits the symbol but MUST NOT record it in recents.
+        let mut incognito_ctx = android_context();
+        incognito_ctx.privacy = FfiPrivacyMode::Incognito;
+        session.dispatch(FfiSessionEvent::FocusIn {
+            context: incognito_ctx,
+            surrounding: FfiSurroundingSnapshot {
+                before_cursor: String::new(),
+                selected: String::new(),
+                after_cursor: String::new(),
+            },
+        });
+        session.dispatch(FfiSessionEvent::CommitUnicodeSymbol {
+            symbol: "∞".to_owned(),
+        });
+        assert_eq!(
+            session
+                .unicode_recents()
+                .into_iter()
+                .map(|i| i.value)
+                .collect::<Vec<_>>(),
+            vec!["₫"]
+        );
     }
 }

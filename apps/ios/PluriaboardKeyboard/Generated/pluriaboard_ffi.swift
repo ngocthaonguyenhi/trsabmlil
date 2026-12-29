@@ -541,6 +541,11 @@ public protocol PluriaboardSessionProtocol : AnyObject {
     func activeLayout()  -> FfiKeyboardLayout
     
     /**
+     * List all built-in input methods available in this session.
+     */
+    func availableInputMethods()  -> [FfiInputMethodInfo]
+    
+    /**
      * Process a single event in exactly one FFI crossing.
      */
     func dispatch(event: FfiSessionEvent)  -> FfiEngineEffect
@@ -555,6 +560,36 @@ public protocol PluriaboardSessionProtocol : AnyObject {
      * Read current UI state (cold-start query; normal interactions already embed `ui_state`).
      */
     func uiState()  -> FfiUiStateSnapshot
+    
+    /**
+     * List Unicode & Special Character picker category tabs.
+     */
+    func unicodeCategories()  -> [FfiUnicodeCategoryInfo]
+    
+    /**
+     * Fetch all special character entries in a single picker category.
+     */
+    func unicodeEntriesByCategory(category: FfiUnicodeCategory)  -> [FfiUnicodeItem]
+    
+    /**
+     * Return pinned favorite Unicode symbols.
+     */
+    func unicodeFavorites()  -> [FfiUnicodeItem]
+    
+    /**
+     * Return recently used Unicode symbols (empty in Incognito/Password sessions).
+     */
+    func unicodeRecents()  -> [FfiUnicodeItem]
+    
+    /**
+     * Search special characters by symbol, Unicode hex codepoint (`U+20AB`), name, or keyword.
+     */
+    func unicodeSearch(query: String, limit: UInt32)  -> [FfiUnicodeItem]
+    
+    /**
+     * Pin or unpin a symbol in favorites. Returns `true` if now favorited.
+     */
+    func unicodeToggleFavorite(symbol: String)  -> Bool
     
 }
 
@@ -631,6 +666,16 @@ open func activeLayout() -> FfiKeyboardLayout {
 }
     
     /**
+     * List all built-in input methods available in this session.
+     */
+open func availableInputMethods() -> [FfiInputMethodInfo] {
+    return try!  FfiConverterSequenceTypeFfiInputMethodInfo.lift(try! rustCall() {
+    uniffi_pluriaboard_ffi_fn_method_pluriaboardsession_available_input_methods(self.uniffiClonePointer(),$0
+    )
+})
+}
+    
+    /**
      * Process a single event in exactly one FFI crossing.
      */
 open func dispatch(event: FfiSessionEvent) -> FfiEngineEffect {
@@ -659,6 +704,70 @@ open func dispatchBatch(events: [FfiSessionEvent]) -> FfiEngineEffect {
 open func uiState() -> FfiUiStateSnapshot {
     return try!  FfiConverterTypeFfiUiStateSnapshot.lift(try! rustCall() {
     uniffi_pluriaboard_ffi_fn_method_pluriaboardsession_ui_state(self.uniffiClonePointer(),$0
+    )
+})
+}
+    
+    /**
+     * List Unicode & Special Character picker category tabs.
+     */
+open func unicodeCategories() -> [FfiUnicodeCategoryInfo] {
+    return try!  FfiConverterSequenceTypeFfiUnicodeCategoryInfo.lift(try! rustCall() {
+    uniffi_pluriaboard_ffi_fn_method_pluriaboardsession_unicode_categories(self.uniffiClonePointer(),$0
+    )
+})
+}
+    
+    /**
+     * Fetch all special character entries in a single picker category.
+     */
+open func unicodeEntriesByCategory(category: FfiUnicodeCategory) -> [FfiUnicodeItem] {
+    return try!  FfiConverterSequenceTypeFfiUnicodeItem.lift(try! rustCall() {
+    uniffi_pluriaboard_ffi_fn_method_pluriaboardsession_unicode_entries_by_category(self.uniffiClonePointer(),
+        FfiConverterTypeFfiUnicodeCategory.lower(category),$0
+    )
+})
+}
+    
+    /**
+     * Return pinned favorite Unicode symbols.
+     */
+open func unicodeFavorites() -> [FfiUnicodeItem] {
+    return try!  FfiConverterSequenceTypeFfiUnicodeItem.lift(try! rustCall() {
+    uniffi_pluriaboard_ffi_fn_method_pluriaboardsession_unicode_favorites(self.uniffiClonePointer(),$0
+    )
+})
+}
+    
+    /**
+     * Return recently used Unicode symbols (empty in Incognito/Password sessions).
+     */
+open func unicodeRecents() -> [FfiUnicodeItem] {
+    return try!  FfiConverterSequenceTypeFfiUnicodeItem.lift(try! rustCall() {
+    uniffi_pluriaboard_ffi_fn_method_pluriaboardsession_unicode_recents(self.uniffiClonePointer(),$0
+    )
+})
+}
+    
+    /**
+     * Search special characters by symbol, Unicode hex codepoint (`U+20AB`), name, or keyword.
+     */
+open func unicodeSearch(query: String, limit: UInt32) -> [FfiUnicodeItem] {
+    return try!  FfiConverterSequenceTypeFfiUnicodeItem.lift(try! rustCall() {
+    uniffi_pluriaboard_ffi_fn_method_pluriaboardsession_unicode_search(self.uniffiClonePointer(),
+        FfiConverterString.lower(query),
+        FfiConverterUInt32.lower(limit),$0
+    )
+})
+}
+    
+    /**
+     * Pin or unpin a symbol in favorites. Returns `true` if now favorited.
+     */
+open func unicodeToggleFavorite(symbol: String) -> Bool {
+    return try!  FfiConverterBool.lift(try! rustCall() {
+    uniffi_pluriaboard_ffi_fn_method_pluriaboardsession_unicode_toggle_favorite(self.uniffiClonePointer(),
+        FfiConverterString.lower(symbol),$0
     )
 })
 }
@@ -1110,6 +1219,88 @@ public func FfiConverterTypeFfiInputContext_lift(_ buf: RustBuffer) throws -> Ff
 #endif
 public func FfiConverterTypeFfiInputContext_lower(_ value: FfiInputContext) -> RustBuffer {
     return FfiConverterTypeFfiInputContext.lower(value)
+}
+
+
+public struct FfiInputMethodInfo {
+    public var id: String
+    public var languageTag: String
+    public var displayName: String
+    public var usesComposition: Bool
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(id: String, languageTag: String, displayName: String, usesComposition: Bool) {
+        self.id = id
+        self.languageTag = languageTag
+        self.displayName = displayName
+        self.usesComposition = usesComposition
+    }
+}
+
+
+
+extension FfiInputMethodInfo: Equatable, Hashable {
+    public static func ==(lhs: FfiInputMethodInfo, rhs: FfiInputMethodInfo) -> Bool {
+        if lhs.id != rhs.id {
+            return false
+        }
+        if lhs.languageTag != rhs.languageTag {
+            return false
+        }
+        if lhs.displayName != rhs.displayName {
+            return false
+        }
+        if lhs.usesComposition != rhs.usesComposition {
+            return false
+        }
+        return true
+    }
+
+    public func hash(into hasher: inout Hasher) {
+        hasher.combine(id)
+        hasher.combine(languageTag)
+        hasher.combine(displayName)
+        hasher.combine(usesComposition)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeFfiInputMethodInfo: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> FfiInputMethodInfo {
+        return
+            try FfiInputMethodInfo(
+                id: FfiConverterString.read(from: &buf), 
+                languageTag: FfiConverterString.read(from: &buf), 
+                displayName: FfiConverterString.read(from: &buf), 
+                usesComposition: FfiConverterBool.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: FfiInputMethodInfo, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.id, into: &buf)
+        FfiConverterString.write(value.languageTag, into: &buf)
+        FfiConverterString.write(value.displayName, into: &buf)
+        FfiConverterBool.write(value.usesComposition, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeFfiInputMethodInfo_lift(_ buf: RustBuffer) throws -> FfiInputMethodInfo {
+    return try FfiConverterTypeFfiInputMethodInfo.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeFfiInputMethodInfo_lower(_ value: FfiInputMethodInfo) -> RustBuffer {
+    return FfiConverterTypeFfiInputMethodInfo.lower(value)
 }
 
 
@@ -1616,6 +1807,186 @@ public func FfiConverterTypeFfiUiStateSnapshot_lift(_ buf: RustBuffer) throws ->
 #endif
 public func FfiConverterTypeFfiUiStateSnapshot_lower(_ value: FfiUiStateSnapshot) -> RustBuffer {
     return FfiConverterTypeFfiUiStateSnapshot.lower(value)
+}
+
+
+public struct FfiUnicodeCategoryInfo {
+    public var category: FfiUnicodeCategory
+    public var id: String
+    public var displayName: String
+    public var icon: String
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(category: FfiUnicodeCategory, id: String, displayName: String, icon: String) {
+        self.category = category
+        self.id = id
+        self.displayName = displayName
+        self.icon = icon
+    }
+}
+
+
+
+extension FfiUnicodeCategoryInfo: Equatable, Hashable {
+    public static func ==(lhs: FfiUnicodeCategoryInfo, rhs: FfiUnicodeCategoryInfo) -> Bool {
+        if lhs.category != rhs.category {
+            return false
+        }
+        if lhs.id != rhs.id {
+            return false
+        }
+        if lhs.displayName != rhs.displayName {
+            return false
+        }
+        if lhs.icon != rhs.icon {
+            return false
+        }
+        return true
+    }
+
+    public func hash(into hasher: inout Hasher) {
+        hasher.combine(category)
+        hasher.combine(id)
+        hasher.combine(displayName)
+        hasher.combine(icon)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeFfiUnicodeCategoryInfo: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> FfiUnicodeCategoryInfo {
+        return
+            try FfiUnicodeCategoryInfo(
+                category: FfiConverterTypeFfiUnicodeCategory.read(from: &buf), 
+                id: FfiConverterString.read(from: &buf), 
+                displayName: FfiConverterString.read(from: &buf), 
+                icon: FfiConverterString.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: FfiUnicodeCategoryInfo, into buf: inout [UInt8]) {
+        FfiConverterTypeFfiUnicodeCategory.write(value.category, into: &buf)
+        FfiConverterString.write(value.id, into: &buf)
+        FfiConverterString.write(value.displayName, into: &buf)
+        FfiConverterString.write(value.icon, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeFfiUnicodeCategoryInfo_lift(_ buf: RustBuffer) throws -> FfiUnicodeCategoryInfo {
+    return try FfiConverterTypeFfiUnicodeCategoryInfo.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeFfiUnicodeCategoryInfo_lower(_ value: FfiUnicodeCategoryInfo) -> RustBuffer {
+    return FfiConverterTypeFfiUnicodeCategoryInfo.lower(value)
+}
+
+
+public struct FfiUnicodeItem {
+    public var value: String
+    public var display: String
+    public var name: String
+    public var codepoint: UInt32
+    public var category: FfiUnicodeCategory
+    public var isFavorite: Bool
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(value: String, display: String, name: String, codepoint: UInt32, category: FfiUnicodeCategory, isFavorite: Bool) {
+        self.value = value
+        self.display = display
+        self.name = name
+        self.codepoint = codepoint
+        self.category = category
+        self.isFavorite = isFavorite
+    }
+}
+
+
+
+extension FfiUnicodeItem: Equatable, Hashable {
+    public static func ==(lhs: FfiUnicodeItem, rhs: FfiUnicodeItem) -> Bool {
+        if lhs.value != rhs.value {
+            return false
+        }
+        if lhs.display != rhs.display {
+            return false
+        }
+        if lhs.name != rhs.name {
+            return false
+        }
+        if lhs.codepoint != rhs.codepoint {
+            return false
+        }
+        if lhs.category != rhs.category {
+            return false
+        }
+        if lhs.isFavorite != rhs.isFavorite {
+            return false
+        }
+        return true
+    }
+
+    public func hash(into hasher: inout Hasher) {
+        hasher.combine(value)
+        hasher.combine(display)
+        hasher.combine(name)
+        hasher.combine(codepoint)
+        hasher.combine(category)
+        hasher.combine(isFavorite)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeFfiUnicodeItem: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> FfiUnicodeItem {
+        return
+            try FfiUnicodeItem(
+                value: FfiConverterString.read(from: &buf), 
+                display: FfiConverterString.read(from: &buf), 
+                name: FfiConverterString.read(from: &buf), 
+                codepoint: FfiConverterUInt32.read(from: &buf), 
+                category: FfiConverterTypeFfiUnicodeCategory.read(from: &buf), 
+                isFavorite: FfiConverterBool.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: FfiUnicodeItem, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.value, into: &buf)
+        FfiConverterString.write(value.display, into: &buf)
+        FfiConverterString.write(value.name, into: &buf)
+        FfiConverterUInt32.write(value.codepoint, into: &buf)
+        FfiConverterTypeFfiUnicodeCategory.write(value.category, into: &buf)
+        FfiConverterBool.write(value.isFavorite, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeFfiUnicodeItem_lift(_ buf: RustBuffer) throws -> FfiUnicodeItem {
+    return try FfiConverterTypeFfiUnicodeItem.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeFfiUnicodeItem_lower(_ value: FfiUnicodeItem) -> RustBuffer {
+    return FfiConverterTypeFfiUnicodeItem.lower(value)
 }
 
 // Note that we don't yet support `indirect` for enums.
@@ -2634,10 +3005,17 @@ public enum FfiSessionEvent {
     )
     case commitAlternate(text: String
     )
+    case commitUnicodeSymbol(symbol: String
+    )
     case moveCursor(deltaGraphemes: Int32
     )
     case deleteWordBackward
     case selectCandidate(index: UInt32
+    )
+    case switchInputMethod(imeId: String
+    )
+    case cycleInputMethod
+    case setVietnameseToneStyle(style: FfiVietnameseToneStyle
     )
 }
 
@@ -2666,12 +3044,23 @@ public struct FfiConverterTypeFfiSessionEvent: FfiConverterRustBuffer {
         case 5: return .commitAlternate(text: try FfiConverterString.read(from: &buf)
         )
         
-        case 6: return .moveCursor(deltaGraphemes: try FfiConverterInt32.read(from: &buf)
+        case 6: return .commitUnicodeSymbol(symbol: try FfiConverterString.read(from: &buf)
         )
         
-        case 7: return .deleteWordBackward
+        case 7: return .moveCursor(deltaGraphemes: try FfiConverterInt32.read(from: &buf)
+        )
         
-        case 8: return .selectCandidate(index: try FfiConverterUInt32.read(from: &buf)
+        case 8: return .deleteWordBackward
+        
+        case 9: return .selectCandidate(index: try FfiConverterUInt32.read(from: &buf)
+        )
+        
+        case 10: return .switchInputMethod(imeId: try FfiConverterString.read(from: &buf)
+        )
+        
+        case 11: return .cycleInputMethod
+        
+        case 12: return .setVietnameseToneStyle(style: try FfiConverterTypeFfiVietnameseToneStyle.read(from: &buf)
         )
         
         default: throw UniffiInternalError.unexpectedEnumCase
@@ -2708,18 +3097,37 @@ public struct FfiConverterTypeFfiSessionEvent: FfiConverterRustBuffer {
             FfiConverterString.write(text, into: &buf)
             
         
-        case let .moveCursor(deltaGraphemes):
+        case let .commitUnicodeSymbol(symbol):
             writeInt(&buf, Int32(6))
+            FfiConverterString.write(symbol, into: &buf)
+            
+        
+        case let .moveCursor(deltaGraphemes):
+            writeInt(&buf, Int32(7))
             FfiConverterInt32.write(deltaGraphemes, into: &buf)
             
         
         case .deleteWordBackward:
-            writeInt(&buf, Int32(7))
+            writeInt(&buf, Int32(8))
         
         
         case let .selectCandidate(index):
-            writeInt(&buf, Int32(8))
+            writeInt(&buf, Int32(9))
             FfiConverterUInt32.write(index, into: &buf)
+            
+        
+        case let .switchInputMethod(imeId):
+            writeInt(&buf, Int32(10))
+            FfiConverterString.write(imeId, into: &buf)
+            
+        
+        case .cycleInputMethod:
+            writeInt(&buf, Int32(11))
+        
+        
+        case let .setVietnameseToneStyle(style):
+            writeInt(&buf, Int32(12))
+            FfiConverterTypeFfiVietnameseToneStyle.write(style, into: &buf)
             
         }
     }
@@ -3026,6 +3434,182 @@ extension FfiTextOp: Equatable, Hashable {}
 
 
 
+// Note that we don't yet support `indirect` for enums.
+// See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
+
+public enum FfiUnicodeCategory {
+    
+    case math
+    case currency
+    case programming
+    case arrows
+    case superscriptSubscript
+    case combiningMarks
+    case punctuationAndSymbols
+    case greek
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeFfiUnicodeCategory: FfiConverterRustBuffer {
+    typealias SwiftType = FfiUnicodeCategory
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> FfiUnicodeCategory {
+        let variant: Int32 = try readInt(&buf)
+        switch variant {
+        
+        case 1: return .math
+        
+        case 2: return .currency
+        
+        case 3: return .programming
+        
+        case 4: return .arrows
+        
+        case 5: return .superscriptSubscript
+        
+        case 6: return .combiningMarks
+        
+        case 7: return .punctuationAndSymbols
+        
+        case 8: return .greek
+        
+        default: throw UniffiInternalError.unexpectedEnumCase
+        }
+    }
+
+    public static func write(_ value: FfiUnicodeCategory, into buf: inout [UInt8]) {
+        switch value {
+        
+        
+        case .math:
+            writeInt(&buf, Int32(1))
+        
+        
+        case .currency:
+            writeInt(&buf, Int32(2))
+        
+        
+        case .programming:
+            writeInt(&buf, Int32(3))
+        
+        
+        case .arrows:
+            writeInt(&buf, Int32(4))
+        
+        
+        case .superscriptSubscript:
+            writeInt(&buf, Int32(5))
+        
+        
+        case .combiningMarks:
+            writeInt(&buf, Int32(6))
+        
+        
+        case .punctuationAndSymbols:
+            writeInt(&buf, Int32(7))
+        
+        
+        case .greek:
+            writeInt(&buf, Int32(8))
+        
+        }
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeFfiUnicodeCategory_lift(_ buf: RustBuffer) throws -> FfiUnicodeCategory {
+    return try FfiConverterTypeFfiUnicodeCategory.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeFfiUnicodeCategory_lower(_ value: FfiUnicodeCategory) -> RustBuffer {
+    return FfiConverterTypeFfiUnicodeCategory.lower(value)
+}
+
+
+
+extension FfiUnicodeCategory: Equatable, Hashable {}
+
+
+
+// Note that we don't yet support `indirect` for enums.
+// See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
+
+public enum FfiVietnameseToneStyle {
+    
+    /**
+     * Modern orthography (chuẩn mới): `hoà`, `khoẻ`, `thuý`.
+     */
+    case modern
+    /**
+     * Traditional orthography (chuẩn cũ): `hòa`, `khỏe`, `thúy`.
+     */
+    case traditional
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeFfiVietnameseToneStyle: FfiConverterRustBuffer {
+    typealias SwiftType = FfiVietnameseToneStyle
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> FfiVietnameseToneStyle {
+        let variant: Int32 = try readInt(&buf)
+        switch variant {
+        
+        case 1: return .modern
+        
+        case 2: return .traditional
+        
+        default: throw UniffiInternalError.unexpectedEnumCase
+        }
+    }
+
+    public static func write(_ value: FfiVietnameseToneStyle, into buf: inout [UInt8]) {
+        switch value {
+        
+        
+        case .modern:
+            writeInt(&buf, Int32(1))
+        
+        
+        case .traditional:
+            writeInt(&buf, Int32(2))
+        
+        }
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeFfiVietnameseToneStyle_lift(_ buf: RustBuffer) throws -> FfiVietnameseToneStyle {
+    return try FfiConverterTypeFfiVietnameseToneStyle.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeFfiVietnameseToneStyle_lower(_ value: FfiVietnameseToneStyle) -> RustBuffer {
+    return FfiConverterTypeFfiVietnameseToneStyle.lower(value)
+}
+
+
+
+extension FfiVietnameseToneStyle: Equatable, Hashable {}
+
+
+
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
@@ -3127,6 +3711,31 @@ fileprivate struct FfiConverterSequenceTypeFfiCandidate: FfiConverterRustBuffer 
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
+fileprivate struct FfiConverterSequenceTypeFfiInputMethodInfo: FfiConverterRustBuffer {
+    typealias SwiftType = [FfiInputMethodInfo]
+
+    public static func write(_ value: [FfiInputMethodInfo], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypeFfiInputMethodInfo.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [FfiInputMethodInfo] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [FfiInputMethodInfo]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypeFfiInputMethodInfo.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
 fileprivate struct FfiConverterSequenceTypeFfiKeySpec: FfiConverterRustBuffer {
     typealias SwiftType = [FfiKeySpec]
 
@@ -3194,6 +3803,56 @@ fileprivate struct FfiConverterSequenceTypeFfiRowSpec: FfiConverterRustBuffer {
         seq.reserveCapacity(Int(len))
         for _ in 0 ..< len {
             seq.append(try FfiConverterTypeFfiRowSpec.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterSequenceTypeFfiUnicodeCategoryInfo: FfiConverterRustBuffer {
+    typealias SwiftType = [FfiUnicodeCategoryInfo]
+
+    public static func write(_ value: [FfiUnicodeCategoryInfo], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypeFfiUnicodeCategoryInfo.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [FfiUnicodeCategoryInfo] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [FfiUnicodeCategoryInfo]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypeFfiUnicodeCategoryInfo.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterSequenceTypeFfiUnicodeItem: FfiConverterRustBuffer {
+    typealias SwiftType = [FfiUnicodeItem]
+
+    public static func write(_ value: [FfiUnicodeItem], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypeFfiUnicodeItem.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [FfiUnicodeItem] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [FfiUnicodeItem]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypeFfiUnicodeItem.read(from: &buf))
         }
         return seq
     }
@@ -3292,6 +3951,9 @@ private var initializationResult: InitializationResult = {
     if (uniffi_pluriaboard_ffi_checksum_method_pluriaboardsession_active_layout() != 21162) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_pluriaboard_ffi_checksum_method_pluriaboardsession_available_input_methods() != 36664) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_pluriaboard_ffi_checksum_method_pluriaboardsession_dispatch() != 6405) {
         return InitializationResult.apiChecksumMismatch
     }
@@ -3299,6 +3961,24 @@ private var initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_pluriaboard_ffi_checksum_method_pluriaboardsession_ui_state() != 9943) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_pluriaboard_ffi_checksum_method_pluriaboardsession_unicode_categories() != 35184) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_pluriaboard_ffi_checksum_method_pluriaboardsession_unicode_entries_by_category() != 38010) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_pluriaboard_ffi_checksum_method_pluriaboardsession_unicode_favorites() != 45063) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_pluriaboard_ffi_checksum_method_pluriaboardsession_unicode_recents() != 46727) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_pluriaboard_ffi_checksum_method_pluriaboardsession_unicode_search() != 19198) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_pluriaboard_ffi_checksum_method_pluriaboardsession_unicode_toggle_favorite() != 61330) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_pluriaboard_ffi_checksum_constructor_pluriaboardsession_new() != 59148) {
